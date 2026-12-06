@@ -2,7 +2,29 @@
 # These no-op effects keep the common display-mode orchestrator uniform while
 # legacy imported Camera selections are converted to Display Off in display.yaml.
 
+globals:
+  - id: camera_screensaver_transition_generation
+    type: uint32_t
+    initial_value: '0'
+
+# Shared display actions may cancel a camera request even on this profile.
+# Provide an inert downloader with no automatic requests or full-screen buffer.
+artwork_image:
+  - url: "https://placehold.co/1x1/000000/000000.jpg"
+    id: camera_screensaver_downloaded_image
+    format: AUTO
+    type: RGB565
+    byte_order: LITTLE_ENDIAN
+    resize: 1x1
+    resize_mode: FIT
+    priority: COVER_ART
+    buffer_size: 1024
+
 script:
+  - id: camera_screensaver_apply_dimming
+    mode: restart
+    then: []
+
   - id: camera_screensaver_text_refresh
     mode: restart
     then: []
