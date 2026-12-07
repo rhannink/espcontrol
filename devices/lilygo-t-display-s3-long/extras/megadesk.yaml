@@ -1,0 +1,16 @@
+# Optional MegaDesk local UART actions; include only on a wired panel.
+uart:
+  id: uart_desk
+  baud_rate: 115200
+  tx_pin: GPIO43
+
+esphome:
+  on_boot:
+    - priority: 700
+      then:
+        - lambda: |-
+            register_local_action("desk_up", "Desk omhoog", []() { id(uart_desk).write_str("<L0,4."); });
+            register_local_action("desk_down", "Desk omlaag", []() { id(uart_desk).write_str("<L0,3."); });
+            register_local_action("desk_middle", "Desk midden", []() { id(uart_desk).write_str("<L0,5."); });
+            register_local_action("desk_step_up", "Up", []() { id(uart_desk).write_str("<+100,0."); });
+            register_local_action("desk_step_down", "Down", []() { id(uart_desk).write_str("<-100,0."); });
