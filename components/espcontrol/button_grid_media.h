@@ -5,6 +5,8 @@
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
 
 #include "cover_art.h"
+#include "page_cover_art_view.h"
+#include "page_cover_art_frame.h"
 #include "media_playback_modes.h"
 #include "media_power_capability.h"
 #include "media_control_tabs.h"
@@ -68,6 +70,10 @@ struct MediaControlCtx {
   bool state_known = false;
   bool playing = false;
   bool cover_art_mode = false;
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  espcontrol::pages::PageCoverArtView *modal_artwork = nullptr;
+  espcontrol::pages::PageBindingToken modal_artwork_token{};
+#endif
   bool highlight_playing = true;
   bool volume_known = false;
   bool label_shows_status = false;
@@ -123,6 +129,10 @@ struct MediaControlModalUi {
   lv_obj_t *power_tab = nullptr;
   lv_obj_t *content_box = nullptr;
   lv_obj_t *controls_box = nullptr;
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  lv_obj_t *album_surface = nullptr;
+  lv_timer_t *album_timer = nullptr;
+#endif
   lv_obj_t *progress_box = nullptr;
   lv_obj_t *volume_box = nullptr;
   lv_obj_t *title_lbl = nullptr;
@@ -3321,6 +3331,31 @@ inline void media_control_create_controls_tab_content(MediaControlCtx *ctx) {
   MediaControlModalUi &ui = media_control_modal_ui();
   if (!ctx || !ui.content_box || ui.title_lbl) return;
 
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  ui.album_surface = lv_obj_create(ui.content_box);
+  if (ui.album_surface) {
+    lv_obj_set_style_bg_color(ui.album_surface, lv_color_hex(ctx->secondary_color), LV_PART_MAIN);
+    lv_obj_set_style_radius(ui.album_surface, 8, LV_PART_MAIN);
+    lv_obj_set_style_border_width(ui.album_surface, 0, LV_PART_MAIN);
+    lv_obj_set_style_pad_all(ui.album_surface, 0, LV_PART_MAIN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(ui.album_surface, false);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.album_surface, false);
+    lv_obj_add_event_cb(ui.album_surface, [](lv_event_t *event) {
+      auto &u = media_control_modal_ui();
+      if (!u.active || !u.active->modal_artwork) return;
+      const auto art = u.active->modal_artwork->surface(u.active->modal_artwork_token);
+      if (!art.source) return;
+      espcontrol::pages::PageCoverArtFrame frame;
+      frame.source = art.source;
+      frame.fit = true;
+      frame.draw_image(u.album_surface, lv_event_get_layer(event));
+    }, LV_EVENT_DRAW_MAIN, nullptr);
+    ui.album_timer = lv_timer_create([](lv_timer_t *) {
+      auto &u = media_control_modal_ui();
+      if (u.album_surface) lv_obj_invalidate(u.album_surface);
+    }, 500, nullptr);
+  }
+#endif
   ui.title_lbl = lv_label_create(ui.content_box);
   if (!ui.title_lbl) return;
   lv_obj_set_style_text_color(ui.title_lbl, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
@@ -4498,6 +4533,11 @@ inline void media_control_create_power_tab_content(MediaControlCtx *ctx) {
 
 inline void media_control_clear_tab_content() {
   MediaControlModalUi &ui = media_control_modal_ui();
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  if (ui.album_timer) lv_timer_del(ui.album_timer);
+  ui.album_timer = nullptr;
+  ui.album_surface = nullptr;
+#endif
 #if defined(ESPCONTROL_LOW_HEAP_MEDIA_CONTROL) && LV_USE_SNAPSHOT
   if (ui.speaker_render_timer) {
     lv_timer_delete(ui.speaker_render_timer);
@@ -4671,7 +4711,8 @@ inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlT
 #ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
   if (ui.tab == MediaControlTab::CONTROLS) {
     // Separate metadata/transport and volume zones; keep existing callbacks.
-    const int left = 8;
+    const int album_side = std::min(112, static_cast<int>(content_h) - 4);
+    const int left = album_side + 16;
     const int right = content_w - 132;
     const int middle = right - left - 12;
     const int bottom = content_h - 38;
@@ -4680,6 +4721,7 @@ inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlT
       lv_obj_set_size(obj, w, h);
       lv_obj_align(obj, LV_ALIGN_TOP_LEFT, x, y);
     };
+    place(ui.album_surface, 4, (content_h - album_side) / 2, album_side, album_side);
     media_control_ensure_display_text_cache(ctx);
     if (ui.title_lbl) {
       lv_label_set_display_text(ui.title_lbl, ui.display_title.c_str());
