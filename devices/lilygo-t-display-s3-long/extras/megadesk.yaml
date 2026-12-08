@@ -12,8 +12,8 @@ esphome:
             register_local_action("desk_up", "Desk omhoog", []() { id(uart_desk).write_str("<L0,4."); });
             register_local_action("desk_down", "Desk omlaag", []() { id(uart_desk).write_str("<L0,3."); });
             register_local_action("desk_middle", "Desk midden", []() { id(uart_desk).write_str("<L0,5."); });
-            register_local_action("desk_step_up", "Up", []() { id(uart_desk).write_str("<+100,0."); });
-            register_local_action("desk_step_down", "Down", []() { id(uart_desk).write_str("<-100,0."); });
+            register_local_action("desk_step_up", "Up", []() { id(uart_desk).write_str("<+200,0."); });
+            register_local_action("desk_step_down", "Down", []() { id(uart_desk).write_str("<-200,0."); });
 
 # Home Assistant momentary controls; local actions remain available offline.
 button:
@@ -48,7 +48,7 @@ button:
     on_press:
       - uart.write:
           id: uart_desk
-          data: "<+100,0."
+          data: "<+200,0."
   - platform: template
     id: megadesk_desk_step_down
     name: "Desk stap omlaag"
@@ -56,4 +56,4 @@ button:
     on_press:
       - uart.write:
           id: uart_desk
-          data: "<-100,0."
+          data: "<-200,0."
