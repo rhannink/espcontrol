@@ -4711,11 +4711,16 @@ inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlT
 #ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
   if (ui.tab == MediaControlTab::CONTROLS) {
     // Separate metadata/transport and volume zones; keep existing callbacks.
-    const int album_side = std::min(112, static_cast<int>(content_h) - 4);
+    // Reserve only the back-button strip at left; use the full panel height.
+    content_w = layout.panel_w - 48;
+    content_h = layout.panel_h - 12;
+    lv_obj_set_size(ui.content_box, content_w, content_h);
+    lv_obj_align(ui.content_box, LV_ALIGN_TOP_LEFT, 42, 6);
+    const int album_side = std::min(108, static_cast<int>(content_h) - 4);
     const int left = album_side + 16;
     const int right = content_w - 132;
     const int middle = right - left - 12;
-    const int bottom = content_h - 38;
+    const int bottom = content_h - 32;
     auto place = [](lv_obj_t *obj, int x, int y, int w, int h) {
       if (!obj) return;
       lv_obj_set_size(obj, w, h);
@@ -4726,14 +4731,16 @@ inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlT
     if (ui.title_lbl) {
       lv_label_set_display_text(ui.title_lbl, ui.display_title.c_str());
       lv_label_set_long_mode(ui.title_lbl, LV_LABEL_LONG_DOT);
-      place(ui.title_lbl, left, 0, middle, 28);
+      place(ui.title_lbl, left, 0, middle, 24);
     }
     if (ui.artist_lbl) {
       lv_label_set_display_text(ui.artist_lbl, ui.display_artist.c_str());
-      place(ui.artist_lbl, left, 28, middle, 24);
+      lv_label_set_long_mode(ui.artist_lbl, LV_LABEL_LONG_DOT);
+      if (ctx->label_font) lv_obj_set_style_text_font(ui.artist_lbl, ctx->label_font, LV_PART_MAIN);
+      place(ui.artist_lbl, left, 25, middle, 22);
     }
     if (ui.progress_slider) {
-      place(ui.progress_slider, left + 4, 54, middle - 8, 18);
+      place(ui.progress_slider, left + 4, 51, middle - 8, 10);
       lv_obj_set_style_radius(ui.progress_slider, 9, LV_PART_MAIN);
       lv_obj_update_layout(ui.content_box);
       ui.progress_layout_ready = true;
@@ -4743,7 +4750,8 @@ inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlT
       if (ui.progress_handle) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_handle, false);
     }
     if (ui.progress_time_lbl) {
-      place(ui.progress_time_lbl, left, 73, middle, 24);
+      if (ctx->label_font) lv_obj_set_style_text_font(ui.progress_time_lbl, ctx->label_font, LV_PART_MAIN);
+      place(ui.progress_time_lbl, left, 63, middle, 20);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_time_lbl, false);
     }
     lv_obj_t *transport[] = {ui.shuffle_btn, ui.previous_btn, ui.play_btn, ui.next_btn, ui.repeat_btn};
@@ -4752,7 +4760,7 @@ inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlT
     int x = left + (middle - count * 42) / 2;
     for (auto *btn : transport) {
       if (!btn) continue;
-      place(btn, x, bottom, 36, 36);
+      place(btn, x, bottom, 30, 30);
       lv_obj_set_style_radius(btn, 18, LV_PART_MAIN);
       if (auto *label = lv_obj_get_child(btn, 0)) {
         lv_obj_set_style_transform_zoom(label, 150, LV_PART_MAIN);
@@ -4760,7 +4768,7 @@ inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlT
       }
       x += 42;
     }
-    const int arc_side = std::min<int>(86, content_h - 40);
+    const int arc_side = std::min<int>(68, content_h - 58);
     place(ui.volume_arc, right + (132 - arc_side) / 2, 0, arc_side, arc_side);
     if (ui.volume_arc) {
       lv_obj_set_style_arc_width(ui.volume_arc, 7, LV_PART_MAIN);
@@ -4770,11 +4778,12 @@ inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlT
       if (ctx->title_font) lv_obj_set_style_text_font(ui.volume_pct_lbl, ctx->title_font, LV_PART_MAIN);
       place(ui.volume_pct_lbl, right + 26, arc_side / 2 - 12, 80, 28);
     }
-    place(ui.volume_group_lbl, right, arc_side - 12, 132, 22);
-    place(ui.volume_minus_btn, right + 20, bottom, 36, 36);
-    place(ui.volume_plus_btn, right + 76, bottom, 36, 36);
+    place(ui.volume_group_lbl, right, arc_side + 1, 132, 20);
+    place(ui.volume_minus_btn, right + 20, bottom, 30, 30);
+    place(ui.volume_plus_btn, right + 76, bottom, 30, 30);
     if (!switching) media_control_apply_tab_visibility();
     media_control_refresh_modal(ctx);
+    if (ui.tab_row) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.tab_row, true);
     if (ui.back_btn) lv_obj_move_foreground(ui.back_btn);
     return;
   }
