@@ -777,9 +777,9 @@ inline void light_control_update_slider_handle(lv_obj_t *slider, lv_obj_t *handl
   if (width <= 0 || height <= 0) return;
 #ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
   if (width > height) {
-    // Compact round thumb, inset within the horizontal track.
-    const int diameter = std::min<int>(22, height - 8);
-    const int x = 4 + (width - diameter - 8) * slider_clamp_pct(pct) / 100;
+    // Full-height round thumb within the horizontal track.
+    const int diameter = height;
+    const int x = (width - diameter) * slider_clamp_pct(pct) / 100;
     lv_obj_set_size(handle, diameter, diameter);
     lv_obj_set_style_radius(handle, LV_RADIUS_CIRCLE, LV_PART_MAIN);
     lv_obj_set_style_bg_color(handle, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
