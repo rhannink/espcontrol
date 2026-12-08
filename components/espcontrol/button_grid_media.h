@@ -4760,7 +4760,7 @@ inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlT
       }
       x += 42;
     }
-    const int arc_side = std::min(86, content_h - 40);
+    const int arc_side = std::min<int>(86, content_h - 40);
     place(ui.volume_arc, right + (132 - arc_side) / 2, 0, arc_side, arc_side);
     if (ui.volume_arc) {
       lv_obj_set_style_arc_width(ui.volume_arc, 7, LV_PART_MAIN);
