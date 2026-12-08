@@ -461,6 +461,9 @@ inline void light_control_set_modal_value(LightControlCtx *ctx, int pct) {
   if (!light_modal_context_current(ctx) || ui.active != ctx) return;
   if (ctx->dragging_slider) return;
   pct = slider_clamp_pct(pct);
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  if (ui.long_brightness_label) lv_label_set_text_fmt(ui.long_brightness_label, "%s %d%%", espcontrol_i18n("Brightness"), pct);
+#endif
   if (ui.slider) {
     ctx->updating_slider = true;
     lv_slider_set_value(ui.slider, pct, LV_ANIM_OFF);
@@ -476,6 +479,16 @@ inline void light_control_apply_modal_power(LightControlCtx *ctx) {
   if (!light_modal_context_current(ctx) || ui.active != ctx) return;
   lv_obj_t *on_label = ui.power_on_btn ? lv_obj_get_child(ui.power_on_btn, 0) : nullptr;
   lv_obj_t *off_label = ui.power_off_btn ? lv_obj_get_child(ui.power_off_btn, 0) : nullptr;
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  if (ui.power_group) {
+    lv_obj_set_style_bg_color(ui.power_group, lv_color_hex(ctx->on ? ctx->accent_color : theme_display_color(current_theme().surface_primary)), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(ui.power_group, LV_OPA_COVER, LV_PART_MAIN);
+  }
+  if (ui.power_on_btn) lv_obj_set_style_bg_opa(ui.power_on_btn, LV_OPA_TRANSP, LV_PART_MAIN);
+  if (on_label) lv_obj_set_style_text_color(on_label, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
+  if (ui.power_off_btn) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.power_off_btn, true);
+  return;
+#endif
   if (ui.power_on_btn) {
     theme_set_content_background(ui.power_on_btn, ctx->on);
     lv_obj_set_style_bg_color(
@@ -536,6 +549,9 @@ inline void light_control_set_temp_modal_value(LightControlCtx *ctx, int kelvin)
   if (ctx->dragging_temp_slider) return;
   if (kelvin < ctx->kelvin_min) kelvin = ctx->kelvin_min;
   if (kelvin > ctx->kelvin_max) kelvin = ctx->kelvin_max;
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  if (ui.long_temperature_label) lv_label_set_text_fmt(ui.long_temperature_label, "%d K", kelvin);
+#endif
   if (ui.temp_slider) {
     ctx->updating_temp_slider = true;
     lv_slider_set_value(ui.temp_slider, light_control_kelvin_to_pct(ctx, kelvin), LV_ANIM_OFF);
@@ -952,7 +968,12 @@ inline void light_control_layout_modal(LightControlCtx *ctx) {
   place(ui.color_grid, 44 + 2 * column, column - 8, body_h);
   auto label = [&](lv_obj_t *&obj, const char *name, int x) {
     if (!obj) obj = lv_label_create(ui.panel);
+    if (!obj) return;
     lv_label_set_text(obj, name);
+    if (ctx->label_font) lv_obj_set_style_text_font(obj, ctx->label_font, LV_PART_MAIN);
+    lv_obj_set_style_text_color(obj, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
+    lv_obj_set_style_text_opa(obj, LV_OPA_COVER, LV_PART_MAIN);
+    lv_label_set_long_mode(obj, LV_LABEL_LONG_DOT);
     lv_obj_set_width(obj, column - 12);
     lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_obj_align(obj, LV_ALIGN_TOP_LEFT, x, 30);
@@ -972,8 +993,20 @@ inline void light_control_layout_modal(LightControlCtx *ctx) {
       lv_obj_set_style_radius(btn, side / 2, LV_PART_MAIN);
     }
   }
-  light_control_layout_power(ui.power_group, ui.power_on_btn, ui.power_off_btn, 48, body_h, 0, 100);
-  place(ui.power_group, w - 56, 48, body_h);
+  place(ui.power_group, w - 58, 48, 48);
+  lv_obj_set_style_radius(ui.power_group, 24, LV_PART_MAIN);
+  if (ui.power_on_btn) {
+    lv_obj_set_size(ui.power_on_btn, 48, 48);
+    lv_obj_center(ui.power_on_btn);
+    auto *icon = lv_obj_get_child(ui.power_on_btn, 0);
+    if (icon) {
+      lv_obj_set_style_transform_zoom(icon, 180, LV_PART_MAIN);
+      light_control_center_icon_label(icon);
+    }
+  }
+  if (ui.power_off_btn) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.power_off_btn, true);
+  if (ui.slider) lv_obj_set_style_radius(ui.slider, 16, LV_PART_MAIN);
+  if (ui.temp_slider) lv_obj_set_style_radius(ui.temp_slider, 16, LV_PART_MAIN);
   lv_obj_update_layout(ui.panel);
   light_control_set_modal_value(ctx, light_control_display_pct(ctx));
   light_control_set_temp_modal_value(ctx, ctx->current_kelvin);
@@ -1103,8 +1136,16 @@ inline void light_control_open_modal(LightControlCtx *ctx) {
   ui.power_off_btn = light_control_create_power_button(
     ui.power_group, ctx->icon_font, ctx->width_compensation_percent, false);
   ui.power_toggle.callback = light_control_toggle_modal_power;
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(ui.power_group, true);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.power_group, false);
+  lv_obj_add_event_cb(ui.power_group, [](lv_event_t *) {
+    light_control_toggle_modal_power();
+  }, LV_EVENT_CLICKED, nullptr);
+#else
   control_modal_setup_binary_toggle(
     ui.power_group, ui.power_on_btn, ui.power_off_btn, &ui.power_toggle);
+#endif
 
   ui.slider = lv_slider_create(ui.panel);
   light_control_style_slider(ui.slider, ctx->accent_color);
