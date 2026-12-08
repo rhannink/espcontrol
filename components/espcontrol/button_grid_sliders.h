@@ -573,6 +573,13 @@ inline void light_control_apply_tab_visibility() {
   bool show_brightness = ui.tab == LightControlTab::BRIGHTNESS;
   bool show_temperature = ui.tab == LightControlTab::TEMPERATURE;
   bool show_color = ui.tab == LightControlTab::COLOR;
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  show_tab_bar = false;
+  show_power = true;
+  show_brightness = visible_tabs.contains(LightControlTab::BRIGHTNESS);
+  show_temperature = visible_tabs.contains(LightControlTab::TEMPERATURE);
+  show_color = visible_tabs.contains(LightControlTab::COLOR);
+#endif
   if (ui.tab_row) {
     if (show_tab_bar) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.tab_row, false);
     else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.tab_row, true);
@@ -904,6 +911,47 @@ inline void light_control_layout_modal(LightControlCtx *ctx) {
     control_modal_layout_tab_button(tab_btn, layout, tabs_layout, i, active);
   }
 
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  // Keep the existing vertical slider gestures, but expose all supported
+  // controls simultaneously in separate columns on the ultra-wide panel.
+  const int w = layout.panel_w;
+  const int h = layout.panel_h;
+  const int top = 38;
+  const int body_h = std::max(40, h - top - 8);
+  const int column = (w - 100) / 3;
+  auto place = [&](lv_obj_t *obj, int x, int width, int height) {
+    if (!obj) return;
+    lv_obj_set_size(obj, width, height);
+    lv_obj_align(obj, LV_ALIGN_TOP_LEFT, x, top);
+  };
+  light_control_layout_slider(ui.slider, column - 12, body_h, 0, 100);
+  light_control_layout_slider(ui.temp_slider, column - 12, body_h, 0, 100);
+  // A slider must be taller than wide for LVGL's vertical gesture axis.
+  place(ui.slider, 12 + column / 2 - 30, 60, body_h);
+  place(ui.temp_slider, 12 + column + column / 2 - 30, 60, body_h);
+  place(ui.color_grid, 12 + 2 * column, column - 8, body_h);
+  if (ui.color_grid) {
+    const unsigned count = light_control_swatch_count(ctx);
+    const int cols = 4;
+    const int rows = std::max(1, static_cast<int>((count + cols - 1) / cols));
+    const int side = std::max(8, std::min((column - 24) / cols, (body_h - 8) / rows) - 4);
+    for (unsigned i = 0; i < count; ++i) {
+      auto *btn = lv_obj_get_child(ui.color_grid, i);
+      if (!btn) continue;
+      lv_obj_set_size(btn, side, side);
+      lv_obj_align(btn, LV_ALIGN_TOP_LEFT, (i % cols) * (side + 4), (i / cols) * (side + 4));
+      lv_obj_set_style_radius(btn, side / 2, LV_PART_MAIN);
+    }
+  }
+  light_control_layout_power(ui.power_group, ui.power_on_btn, ui.power_off_btn, 68, body_h, 0, 100);
+  place(ui.power_group, w - 76, 68, body_h);
+  lv_obj_update_layout(ui.panel);
+  light_control_set_modal_value(ctx, light_control_display_pct(ctx));
+  light_control_set_temp_modal_value(ctx, ctx->current_kelvin);
+  light_control_apply_tab_visibility();
+  if (ui.back_btn) lv_obj_move_foreground(ui.back_btn);
+  return;
+#endif
   const espcontrol::modal::ContentLayout content = control_modal_calc_content_layout(
     layout, tabs_layout, show_tab_bar, 160);
   lv_coord_t slider_h = content.height;
