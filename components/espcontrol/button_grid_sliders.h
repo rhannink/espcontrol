@@ -777,10 +777,16 @@ inline void light_control_update_slider_handle(lv_obj_t *slider, lv_obj_t *handl
   if (width <= 0 || height <= 0) return;
 #ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
   if (width > height) {
-    const int x = (width - 10) * slider_clamp_pct(pct) / 100;
-    lv_obj_set_size(handle, 6, height - 12);
-    lv_obj_set_style_radius(handle, 3, LV_PART_MAIN);
-    lv_obj_align(handle, LV_ALIGN_LEFT_MID, x + 2, 0);
+    // Compact round thumb, inset within the horizontal track.
+    const int diameter = std::min<int>(22, height - 8);
+    const int x = 4 + (width - diameter - 8) * slider_clamp_pct(pct) / 100;
+    lv_obj_set_size(handle, diameter, diameter);
+    lv_obj_set_style_radius(handle, LV_RADIUS_CIRCLE, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(handle, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
+    lv_obj_set_style_border_width(handle, 1, LV_PART_MAIN);
+    lv_obj_set_style_border_color(handle, lv_color_hex(theme_display_color(current_theme().surface_primary)), LV_PART_MAIN);
+    lv_obj_set_style_border_opa(handle, LV_OPA_30, LV_PART_MAIN);
+    lv_obj_align(handle, LV_ALIGN_LEFT_MID, x, 0);
     espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(handle, false);
     lv_obj_move_foreground(handle);
     return;
