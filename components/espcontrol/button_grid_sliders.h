@@ -333,6 +333,8 @@ struct LightControlModalUi {
   lv_obj_t *temp_slider_fill = nullptr;
   lv_obj_t *temp_slider_handle = nullptr;
   lv_obj_t *color_grid = nullptr;
+  lv_obj_t *long_brightness_label = nullptr;
+  lv_obj_t *long_temperature_label = nullptr;
   LightControlCtx *active = nullptr;
   LightControlTab tab = LightControlTab::POWER;
 };
@@ -735,6 +737,15 @@ inline void light_control_update_slider_fill(lv_obj_t *slider, lv_obj_t *fill,
   pct = slider_clamp_pct(pct);
   theme_set_content_background(fill);
   lv_obj_set_style_bg_color(fill, fill_color, LV_PART_MAIN);
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  if (width > height) {
+    lv_obj_set_size(fill, std::max<int>(1, width * pct / 100), height);
+    lv_obj_align(fill, LV_ALIGN_LEFT_MID, 0, 0);
+    lv_obj_move_foreground(fill);
+    if (handle) lv_obj_move_foreground(handle);
+    return;
+  }
+#endif
   lv_coord_t fill_h = light_control_slider_fill_height(slider, pct);
   lv_obj_set_size(fill, width, fill_h);
   lv_obj_set_style_radius(fill, 0, LV_PART_MAIN);
@@ -748,6 +759,17 @@ inline void light_control_update_slider_handle(lv_obj_t *slider, lv_obj_t *handl
   lv_coord_t width = lv_obj_get_width(slider);
   lv_coord_t height = lv_obj_get_height(slider);
   if (width <= 0 || height <= 0) return;
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  if (width > height) {
+    const int x = (width - 10) * slider_clamp_pct(pct) / 100;
+    lv_obj_set_size(handle, 6, height - 12);
+    lv_obj_set_style_radius(handle, 3, LV_PART_MAIN);
+    lv_obj_align(handle, LV_ALIGN_LEFT_MID, x + 2, 0);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(handle, false);
+    lv_obj_move_foreground(handle);
+    return;
+  }
+#endif
   lv_coord_t handle_w = width * 3 / 5;
   if (handle_w < 20) handle_w = 20;
   if (handle_w > width - 12) handle_w = width - 12;
@@ -912,13 +934,12 @@ inline void light_control_layout_modal(LightControlCtx *ctx) {
   }
 
 #ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
-  // Keep the existing vertical slider gestures, but expose all supported
-  // controls simultaneously in separate columns on the ultra-wide panel.
+  // Horizontal tracks in separate columns on the ultra-wide panel.
   const int w = layout.panel_w;
   const int h = layout.panel_h;
-  const int top = 38;
-  const int body_h = std::max(40, h - top - 8);
-  const int column = (w - 100) / 3;
+  const int top = 58;
+  const int body_h = std::max(32, h - top - 8);
+  const int column = (w - 124) / 3;
   auto place = [&](lv_obj_t *obj, int x, int width, int height) {
     if (!obj) return;
     lv_obj_set_size(obj, width, height);
@@ -926,10 +947,18 @@ inline void light_control_layout_modal(LightControlCtx *ctx) {
   };
   light_control_layout_slider(ui.slider, column - 12, body_h, 0, 100);
   light_control_layout_slider(ui.temp_slider, column - 12, body_h, 0, 100);
-  // A slider must be taller than wide for LVGL's vertical gesture axis.
-  place(ui.slider, 12 + column / 2 - 30, 60, body_h);
-  place(ui.temp_slider, 12 + column + column / 2 - 30, 60, body_h);
-  place(ui.color_grid, 12 + 2 * column, column - 8, body_h);
+  place(ui.slider, 44, column - 12, 32);
+  place(ui.temp_slider, 44 + column, column - 12, 32);
+  place(ui.color_grid, 44 + 2 * column, column - 8, body_h);
+  auto label = [&](lv_obj_t *&obj, const char *name, int x) {
+    if (!obj) obj = lv_label_create(ui.panel);
+    lv_label_set_text(obj, name);
+    lv_obj_set_width(obj, column - 12);
+    lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    lv_obj_align(obj, LV_ALIGN_TOP_LEFT, x, 30);
+  };
+  if (ui.slider && visible_tabs.contains(LightControlTab::BRIGHTNESS)) label(ui.long_brightness_label, espcontrol_i18n("Brightness"), 44);
+  if (ui.temp_slider && visible_tabs.contains(LightControlTab::TEMPERATURE)) label(ui.long_temperature_label, espcontrol_i18n("Color temperature"), 44 + column);
   if (ui.color_grid) {
     const unsigned count = light_control_swatch_count(ctx);
     const int cols = 4;
@@ -943,8 +972,8 @@ inline void light_control_layout_modal(LightControlCtx *ctx) {
       lv_obj_set_style_radius(btn, side / 2, LV_PART_MAIN);
     }
   }
-  light_control_layout_power(ui.power_group, ui.power_on_btn, ui.power_off_btn, 68, body_h, 0, 100);
-  place(ui.power_group, w - 76, 68, body_h);
+  light_control_layout_power(ui.power_group, ui.power_on_btn, ui.power_off_btn, 48, body_h, 0, 100);
+  place(ui.power_group, w - 56, 48, body_h);
   lv_obj_update_layout(ui.panel);
   light_control_set_modal_value(ctx, light_control_display_pct(ctx));
   light_control_set_temp_modal_value(ctx, ctx->current_kelvin);
