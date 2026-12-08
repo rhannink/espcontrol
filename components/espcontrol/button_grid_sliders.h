@@ -959,7 +959,7 @@ inline void light_control_layout_modal(LightControlCtx *ctx) {
   // Horizontal tracks in separate columns on the ultra-wide panel.
   const int w = layout.panel_w;
   const int h = layout.panel_h;
-  const int top = 58;
+  const int top = std::min(70, h - 40);
   const int body_h = std::max(32, h - top - 8);
   const int column = (w - 124) / 3;
   auto place = [&](lv_obj_t *obj, int x, int width, int height) {
@@ -969,8 +969,17 @@ inline void light_control_layout_modal(LightControlCtx *ctx) {
   };
   light_control_layout_slider(ui.slider, column - 12, body_h, 0, 100);
   light_control_layout_slider(ui.temp_slider, column - 12, body_h, 0, 100);
-  place(ui.slider, 44, column - 12, 32);
-  place(ui.temp_slider, 44 + column, column - 12, 32);
+  const int track_width = column - 12;
+  auto place_track = [&](lv_obj_t *slider, int x) {
+    if (!slider) return;
+    lv_obj_set_style_min_width(slider, track_width, LV_PART_MAIN);
+    lv_obj_set_style_max_width(slider, track_width, LV_PART_MAIN);
+    lv_obj_set_style_pad_all(slider, 0, LV_PART_MAIN);
+    lv_obj_set_style_transform_width(slider, 0, LV_PART_MAIN);
+    place(slider, x, track_width, 32);
+  };
+  place_track(ui.slider, 44);
+  place_track(ui.temp_slider, 44 + column);
   place(ui.color_grid, 44 + 2 * column, column - 8, body_h);
   auto label = [&](lv_obj_t *&obj, const char *name, int x) {
     if (!obj) obj = lv_label_create(ui.panel);
@@ -982,7 +991,9 @@ inline void light_control_layout_modal(LightControlCtx *ctx) {
     lv_label_set_long_mode(obj, LV_LABEL_LONG_DOT);
     lv_obj_set_width(obj, column - 12);
     lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-    lv_obj_align(obj, LV_ALIGN_TOP_LEFT, x, 30);
+    lv_obj_set_style_transform_zoom(obj, 218, LV_PART_MAIN);
+    lv_obj_set_style_transform_pivot_x(obj, (column - 12) / 2, LV_PART_MAIN);
+    lv_obj_align(obj, LV_ALIGN_TOP_LEFT, x, top - 26);
   };
   if (ui.slider && visible_tabs.contains(LightControlTab::BRIGHTNESS)) label(ui.long_brightness_label, espcontrol_i18n("Brightness"), 44);
   if (ui.temp_slider && visible_tabs.contains(LightControlTab::TEMPERATURE)) label(ui.long_temperature_label, espcontrol_i18n("Color temperature"), 44 + column);
