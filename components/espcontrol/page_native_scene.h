@@ -1219,6 +1219,14 @@ private:
       if (!scene.resolve(t, c, e))
         return false;
       e.media = &scene.state_.media;
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+      if (scene.origin_.opening == t.opening &&
+          scene.origin_.binding.configuration == t.configuration &&
+          scene.origin_.binding.card == t.card) {
+        e.artwork = &scene.cover_view_;
+        e.artwork_token = scene.origin_.binding;
+      }
+#endif
       return true;
     };
     s.volume.numeric_action_sent = [](void *o, PageModalToken t, float value) {
