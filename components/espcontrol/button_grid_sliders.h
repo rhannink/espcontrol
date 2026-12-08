@@ -996,14 +996,16 @@ inline void light_control_layout_modal(LightControlCtx *ctx) {
   };
   if (ui.slider && visible_tabs.contains(LightControlTab::BRIGHTNESS)) label(ui.long_brightness_label, espcontrol_i18n("Brightness"), 44);
   if (ui.temp_slider && visible_tabs.contains(LightControlTab::TEMPERATURE)) label(ui.long_temperature_label, espcontrol_i18n("Color temperature"), 44 + column);
-  place(ui.power_group, w - 58, 48, 48);
-  lv_obj_set_style_radius(ui.power_group, 24, LV_PART_MAIN);
+  constexpr int power_size = 54;
+  place(ui.power_group, w - 60, power_size, power_size);
+  lv_obj_align(ui.power_group, LV_ALIGN_TOP_LEFT, w - 60, top + (32 - power_size) / 2);
+  lv_obj_set_style_radius(ui.power_group, power_size / 2, LV_PART_MAIN);
   if (ui.power_on_btn) {
-    lv_obj_set_size(ui.power_on_btn, 48, 48);
+    lv_obj_set_size(ui.power_on_btn, power_size, power_size);
     lv_obj_center(ui.power_on_btn);
     auto *icon = lv_obj_get_child(ui.power_on_btn, 0);
     if (icon) {
-      lv_obj_set_style_transform_zoom(icon, 180, LV_PART_MAIN);
+      lv_obj_set_style_transform_zoom(icon, 200, LV_PART_MAIN);
       light_control_center_icon_label(icon);
     }
   }
