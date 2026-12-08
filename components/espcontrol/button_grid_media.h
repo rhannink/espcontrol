@@ -4560,6 +4560,14 @@ inline void media_control_ensure_tab_content(MediaControlCtx *ctx) {
   if (ui.tab == MediaControlTab::CONTROLS) {
     ui.controls_box = ui.content_box;
     media_control_create_controls_tab_content(ctx);
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+    if (media_control_progress_supported(ctx)) {
+      ui.progress_box = ui.content_box;
+      media_control_create_progress_tab_content(ctx);
+    }
+    ui.volume_box = ui.content_box;
+    media_control_create_volume_tab_content(ctx);
+#endif
   }
   else if (ui.tab == MediaControlTab::PROGRESS) {
     ui.progress_box = ui.content_box;
@@ -4660,6 +4668,75 @@ inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlT
     lv_obj_set_size(ui.content_box, content_w, content_h);
     lv_obj_align(ui.content_box, LV_ALIGN_TOP_MID, 0, content_top);
   }
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  if (ui.tab == MediaControlTab::CONTROLS) {
+    // Separate metadata/transport and volume zones; keep existing callbacks.
+    const int left = 8;
+    const int right = content_w - 132;
+    const int middle = right - left - 12;
+    const int bottom = content_h - 38;
+    auto place = [](lv_obj_t *obj, int x, int y, int w, int h) {
+      if (!obj) return;
+      lv_obj_set_size(obj, w, h);
+      lv_obj_align(obj, LV_ALIGN_TOP_LEFT, x, y);
+    };
+    media_control_ensure_display_text_cache(ctx);
+    if (ui.title_lbl) {
+      lv_label_set_display_text(ui.title_lbl, ui.display_title.c_str());
+      lv_label_set_long_mode(ui.title_lbl, LV_LABEL_LONG_DOT);
+      place(ui.title_lbl, left, 0, middle, 28);
+    }
+    if (ui.artist_lbl) {
+      lv_label_set_display_text(ui.artist_lbl, ui.display_artist.c_str());
+      place(ui.artist_lbl, left, 28, middle, 24);
+    }
+    if (ui.progress_slider) {
+      place(ui.progress_slider, left + 4, 54, middle - 8, 18);
+      lv_obj_set_style_radius(ui.progress_slider, 9, LV_PART_MAIN);
+      lv_obj_update_layout(ui.content_box);
+      ui.progress_layout_ready = true;
+      ui.progress_refresh_pending = true;
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_slider, false);
+      if (ui.progress_fill) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_fill, false);
+      if (ui.progress_handle) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_handle, false);
+    }
+    if (ui.progress_time_lbl) {
+      place(ui.progress_time_lbl, left, 73, middle, 24);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_time_lbl, false);
+    }
+    lv_obj_t *transport[] = {ui.shuffle_btn, ui.previous_btn, ui.play_btn, ui.next_btn, ui.repeat_btn};
+    int count = 0;
+    for (auto *btn : transport) if (btn) ++count;
+    int x = left + (middle - count * 42) / 2;
+    for (auto *btn : transport) {
+      if (!btn) continue;
+      place(btn, x, bottom, 36, 36);
+      lv_obj_set_style_radius(btn, 18, LV_PART_MAIN);
+      if (auto *label = lv_obj_get_child(btn, 0)) {
+        lv_obj_set_style_transform_zoom(label, 150, LV_PART_MAIN);
+        light_control_center_icon_label(label);
+      }
+      x += 42;
+    }
+    const int arc_side = std::min(86, content_h - 40);
+    place(ui.volume_arc, right + (132 - arc_side) / 2, 0, arc_side, arc_side);
+    if (ui.volume_arc) {
+      lv_obj_set_style_arc_width(ui.volume_arc, 7, LV_PART_MAIN);
+      lv_obj_set_style_arc_width(ui.volume_arc, 7, LV_PART_INDICATOR);
+    }
+    if (ui.volume_pct_lbl) {
+      if (ctx->title_font) lv_obj_set_style_text_font(ui.volume_pct_lbl, ctx->title_font, LV_PART_MAIN);
+      place(ui.volume_pct_lbl, right + 26, arc_side / 2 - 12, 80, 28);
+    }
+    place(ui.volume_group_lbl, right, arc_side - 12, 132, 22);
+    place(ui.volume_minus_btn, right + 20, bottom, 36, 36);
+    place(ui.volume_plus_btn, right + 76, bottom, 36, 36);
+    if (!switching) media_control_apply_tab_visibility();
+    media_control_refresh_modal(ctx);
+    if (ui.back_btn) lv_obj_move_foreground(ui.back_btn);
+    return;
+  }
+#endif
   if (ui.speaker_list) {
     lv_coord_t row_gap = control_modal_scaled_px(layout.short_side < 520 ? 10 : 12,
       layout.short_side);
