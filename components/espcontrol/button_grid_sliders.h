@@ -596,7 +596,7 @@ inline void light_control_apply_tab_visibility() {
   show_power = true;
   show_brightness = visible_tabs.contains(LightControlTab::BRIGHTNESS);
   show_temperature = visible_tabs.contains(LightControlTab::TEMPERATURE);
-  show_color = visible_tabs.contains(LightControlTab::COLOR);
+  show_color = false;  // LilyGO Long: omit preset color swatches.
 #endif
   if (ui.tab_row) {
     if (show_tab_bar) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.tab_row, false);
@@ -961,7 +961,7 @@ inline void light_control_layout_modal(LightControlCtx *ctx) {
   const int h = layout.panel_h;
   const int top = std::min(70, h - 40);
   const int body_h = std::max(32, h - top - 8);
-  const int column = (w - 124) / 3;
+  const int column = (w - 124) / 2;
   auto place = [&](lv_obj_t *obj, int x, int width, int height) {
     if (!obj) return;
     lv_obj_set_size(obj, width, height);
@@ -969,7 +969,7 @@ inline void light_control_layout_modal(LightControlCtx *ctx) {
   };
   light_control_layout_slider(ui.slider, column - 12, body_h, 0, 100);
   light_control_layout_slider(ui.temp_slider, column - 12, body_h, 0, 100);
-  const int track_width = column - 12;
+  const int track_width = column - 16;
   auto place_track = [&](lv_obj_t *slider, int x) {
     if (!slider) return;
     lv_obj_set_style_min_width(slider, track_width, LV_PART_MAIN);
@@ -980,7 +980,6 @@ inline void light_control_layout_modal(LightControlCtx *ctx) {
   };
   place_track(ui.slider, 44);
   place_track(ui.temp_slider, 44 + column);
-  place(ui.color_grid, 44 + 2 * column, column - 8, body_h);
   auto label = [&](lv_obj_t *&obj, const char *name, int x) {
     if (!obj) obj = lv_label_create(ui.panel);
     if (!obj) return;
@@ -989,27 +988,14 @@ inline void light_control_layout_modal(LightControlCtx *ctx) {
     lv_obj_set_style_text_color(obj, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
     lv_obj_set_style_text_opa(obj, LV_OPA_COVER, LV_PART_MAIN);
     lv_label_set_long_mode(obj, LV_LABEL_LONG_DOT);
-    lv_obj_set_width(obj, column - 12);
+    lv_obj_set_width(obj, track_width);
     lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_obj_set_style_transform_zoom(obj, 218, LV_PART_MAIN);
-    lv_obj_set_style_transform_pivot_x(obj, (column - 12) / 2, LV_PART_MAIN);
+    lv_obj_set_style_transform_pivot_x(obj, track_width / 2, LV_PART_MAIN);
     lv_obj_align(obj, LV_ALIGN_TOP_LEFT, x, top - 26);
   };
   if (ui.slider && visible_tabs.contains(LightControlTab::BRIGHTNESS)) label(ui.long_brightness_label, espcontrol_i18n("Brightness"), 44);
   if (ui.temp_slider && visible_tabs.contains(LightControlTab::TEMPERATURE)) label(ui.long_temperature_label, espcontrol_i18n("Color temperature"), 44 + column);
-  if (ui.color_grid) {
-    const unsigned count = light_control_swatch_count(ctx);
-    const int cols = 4;
-    const int rows = std::max(1, static_cast<int>((count + cols - 1) / cols));
-    const int side = std::max(8, std::min((column - 24) / cols, (body_h - 8) / rows) - 4);
-    for (unsigned i = 0; i < count; ++i) {
-      auto *btn = lv_obj_get_child(ui.color_grid, i);
-      if (!btn) continue;
-      lv_obj_set_size(btn, side, side);
-      lv_obj_align(btn, LV_ALIGN_TOP_LEFT, (i % cols) * (side + 4), (i / cols) * (side + 4));
-      lv_obj_set_style_radius(btn, side / 2, LV_PART_MAIN);
-    }
-  }
   place(ui.power_group, w - 58, 48, 48);
   lv_obj_set_style_radius(ui.power_group, 24, LV_PART_MAIN);
   if (ui.power_on_btn) {
