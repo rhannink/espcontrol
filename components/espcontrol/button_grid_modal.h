@@ -768,7 +768,12 @@ inline void control_modal_apply_panel_layout(lv_obj_t *overlay, lv_obj_t *panel,
 inline void control_modal_apply_back_button_layout(lv_obj_t *btn,
                                                    const ControlModalLayout &layout) {
   if (!btn) return;
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  lv_obj_set_size(btn, 40, 36);
+  lv_obj_set_ext_click_area(btn, 5);
+#else
   lv_obj_set_size(btn, layout.back_size, layout.back_size);
+#endif
   lv_obj_set_style_radius(btn, layout.back_size / 2, LV_PART_MAIN);
   lv_obj_align(btn, LV_ALIGN_TOP_LEFT, layout.back_inset_x, layout.back_inset_y);
 }
@@ -1039,9 +1044,19 @@ inline ControlModalShell control_modal_open_shell(ControlModalKind kind,
       return shell;
     }
     control_modal_style_chrome_button(shell.close_btn, shell.layout, button_top_right);
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+    lv_obj_set_size(shell.close_btn, 40, 36);
+    lv_obj_set_ext_click_area(shell.close_btn, 5);
+    lv_obj_add_event_cb(shell.close_btn, [](lv_event_t *event) {
+      auto *button = static_cast<lv_obj_t *>(lv_event_get_target(event));
+      consume_navigation_touch(button);
+      control_modal_force_close_active();
+    }, LV_EVENT_CLICKED, nullptr);
+#else
     bind_navigation_button_action(shell.close_btn, [](lv_event_t *) {
       control_modal_force_close_active();
     }, nullptr);
+#endif
   }
 
   control_modal_set_active(kind, shell.overlay, close_callback, definition.dismiss_policy);
