@@ -3014,6 +3014,7 @@ inline const char *espcontrol_i18n_nb(const char *text) {
 }
 
 inline const char *espcontrol_i18n_nl(const char *text) {
+  if (text && std::strcmp(text, "Current temperature") == 0) return "Huidige temperatuur";
   if (!text) return "";
   if (std::strcmp(text, "(untitled)") == 0) return "(zonder titel)";
   if (std::strcmp(text, "Action") == 0) return "Actie";
@@ -9725,6 +9726,7 @@ inline const char *espcontrol_i18n_key_nb(const char *key) {
 }
 
 inline const char *espcontrol_i18n_key_nl(const char *key) {
+  if (key && std::strcmp(key, "current_temperature") == 0) return "Huidige temperatuur";
   if (!key) return "";
   if (std::strcmp(key, "untitled") == 0) return "(zonder titel)";
   if (std::strcmp(key, "action") == 0) return "Actie";
