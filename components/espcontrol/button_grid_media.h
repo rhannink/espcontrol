@@ -3000,7 +3000,7 @@ inline void media_control_refresh_volume_controls(MediaControlCtx *ctx) {
       (ctx->current_pct > 0 || ctx->mute_restore_pct > 0);
     media_volume_set_button_enabled(ui.mute_btn, enabled);
     if (auto *label = lv_obj_get_child(ui.mute_btn, 0))
-      lv_label_set_text(label, ctx->current_pct == 0 && ctx->mute_restore_pct > 0 ? "ON" : "M");
+      lv_label_set_text(label, find_icon(ctx->current_pct == 0 && ctx->mute_restore_pct > 0 ? "Volume High" : "Speaker Off"));
   }
 #endif
   media_volume_set_button_enabled(
@@ -3680,7 +3680,7 @@ inline void media_control_create_volume_tab_content(MediaControlCtx *ctx) {
   }
 #ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
   ui.mute_btn = control_modal_create_round_button(
-    ui.content_box, 48, "M", ctx->label_font,
+    ui.content_box, 48, find_icon("Speaker Off"), ctx->icon_font,
     theme_display_color(current_theme().border), theme_display_color(current_theme().surface_primary), ctx->width_compensation_percent);
   if (ui.mute_btn) {
     lv_obj_add_event_cb(ui.mute_btn, [](lv_event_t *) {
@@ -4837,7 +4837,7 @@ inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlT
     place(ui.volume_minus_btn, right + 6, bottom, 48, 48);
     place(ui.volume_plus_btn, right + 118, bottom, 48, 48);
     place(ui.mute_btn, right + 62, bottom, 48, 48);
-    for (auto *btn : {ui.volume_minus_btn, ui.volume_plus_btn}) {
+    for (auto *btn : {ui.volume_minus_btn, ui.mute_btn, ui.volume_plus_btn}) {
       if (!btn) continue;
       lv_obj_set_style_radius(btn, 24, LV_PART_MAIN);
       if (auto *label = lv_obj_get_child(btn, 0)) {
