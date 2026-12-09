@@ -3017,14 +3017,22 @@ inline void media_control_refresh_volume(MediaControlCtx *ctx) {
   }
   if (ui.volume_pct_lbl && !ctx->dragging_volume) {
     char buf[8];
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+    snprintf(buf, sizeof(buf), "%d%%", pct);
+#else
     snprintf(buf, sizeof(buf), "%d", pct);
+#endif
     lv_label_set_display_text(ui.volume_pct_lbl, buf);
   }
   if (ui.volume_arc && !ctx->dragging_volume) {
     ui.updating_volume = true;
-    lv_arc_set_range(
-      ui.volume_arc, 0, absolute ? media_control_volume_max_pct(ctx) : 100);
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+    lv_slider_set_range(ui.volume_arc, 0, absolute ? media_control_volume_max_pct(ctx) : 100);
+    lv_slider_set_value(ui.volume_arc, pct, LV_ANIM_OFF);
+#else
+    lv_arc_set_range(ui.volume_arc, 0, absolute ? media_control_volume_max_pct(ctx) : 100);
     lv_arc_set_value(ui.volume_arc, pct);
+#endif
     ui.updating_volume = false;
   }
   media_control_refresh_volume_controls(ctx);
@@ -3526,6 +3534,22 @@ inline void media_control_create_volume_tab_content(MediaControlCtx *ctx) {
   }
   media_control_refresh_group_member_volumes(ctx);
 
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  ui.volume_arc = lv_slider_create(ui.content_box);
+  if (!ui.volume_arc) return;
+  const bool absolute = ctx->volume_control_mode == espcontrol::media::VolumeControlMode::ABSOLUTE;
+  lv_slider_set_range(ui.volume_arc, 0, absolute ? media_control_volume_max_pct(ctx) : 100);
+  lv_slider_set_value(ui.volume_arc, absolute ? media_control_clamp_volume(ctx, ctx->current_pct) : media_clamp_percent(ctx->current_pct), LV_ANIM_OFF);
+  lv_obj_set_style_bg_color(ui.volume_arc, lv_color_hex(theme_display_color(current_theme().track_background)), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(ui.volume_arc, lv_color_hex(ctx->accent_color), LV_PART_INDICATOR);
+  lv_obj_set_style_bg_color(ui.volume_arc, lv_color_hex(current_theme().text_primary), LV_PART_KNOB);
+  for (auto part : {LV_PART_MAIN, LV_PART_INDICATOR, LV_PART_KNOB}) {
+    lv_obj_set_style_radius(ui.volume_arc, LV_RADIUS_CIRCLE, part);
+    lv_obj_set_style_bg_opa(ui.volume_arc, LV_OPA_COVER, part);
+    lv_obj_set_style_border_width(ui.volume_arc, 0, part);
+    lv_obj_set_style_pad_all(ui.volume_arc, 0, part);
+  }
+#else
   ui.volume_arc = lv_arc_create(ui.content_box);
   if (!ui.volume_arc) return;
   lv_arc_set_bg_angles(ui.volume_arc, 135, 45);
@@ -3547,6 +3571,7 @@ inline void media_control_create_volume_tab_content(MediaControlCtx *ctx) {
   lv_obj_set_style_border_width(ui.volume_arc, 0, LV_PART_KNOB);
   lv_obj_set_style_shadow_width(ui.volume_arc, 0, LV_PART_KNOB);
   espcontrol::lvgl_flags::set<LV_OBJ_FLAG_ADV_HITTEST>(ui.volume_arc, true);
+#endif
   lv_obj_add_event_cb(ui.volume_arc, [](lv_event_t *e) {
     MediaControlModalUi &ui = media_control_modal_ui();
     if (!ui.active || ui.updating_volume) return;
@@ -3554,7 +3579,11 @@ inline void media_control_create_volume_tab_content(MediaControlCtx *ctx) {
     lv_obj_t *arc = static_cast<lv_obj_t *>(lv_event_get_target(e));
     if (ui.volume_pct_lbl) {
       char value[8];
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+      snprintf(value, sizeof(value), "%d%%", media_control_clamp_volume(ui.active, lv_slider_get_value(arc)));
+#else
       snprintf(value, sizeof(value), "%d", media_control_clamp_volume(ui.active, lv_arc_get_value(arc)));
+#endif
       lv_label_set_display_text(ui.volume_pct_lbl, value);
     }
   }, LV_EVENT_VALUE_CHANGED, nullptr);
@@ -3562,7 +3591,11 @@ inline void media_control_create_volume_tab_content(MediaControlCtx *ctx) {
     MediaControlModalUi &ui = media_control_modal_ui();
     MediaControlCtx *ctx = ui.active;
     if (!ctx || !ctx->dragging_volume) return;
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+    const int target = lv_slider_get_value(ui.volume_arc);
+#else
     const int target = lv_arc_get_value(ui.volume_arc);
+#endif
     const bool allowed = media_control_action_allowed(ctx);
     if (ui.active != ctx) return;
     const bool commit = allowed && ctx->dragging_volume &&
@@ -4753,17 +4786,12 @@ inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlT
       }
       x += 56;
     }
-    const int arc_side = std::min<int>(68, content_h - 58);
-    place(ui.volume_arc, right + (152 - arc_side) / 2, 0, arc_side, arc_side);
-    if (ui.volume_arc) {
-      lv_obj_set_style_arc_width(ui.volume_arc, 7, LV_PART_MAIN);
-      lv_obj_set_style_arc_width(ui.volume_arc, 7, LV_PART_INDICATOR);
-    }
+    place(ui.volume_arc, right + 12, 35, 128, 24);
     if (ui.volume_pct_lbl) {
       if (ctx->title_font) lv_obj_set_style_text_font(ui.volume_pct_lbl, ctx->title_font, LV_PART_MAIN);
-      place(ui.volume_pct_lbl, right + 36, arc_side / 2 - 12, 80, 28);
+      place(ui.volume_pct_lbl, right, 2, 152, 30);
     }
-    place(ui.volume_group_lbl, right, arc_side + 1, 152, 20);
+    place(ui.volume_group_lbl, right, 61, 152, 20);
     place(ui.volume_minus_btn, right + 18, bottom, 48, 48);
     place(ui.volume_plus_btn, right + 86, bottom, 48, 48);
     for (auto *btn : {ui.volume_minus_btn, ui.volume_plus_btn}) {
@@ -4961,7 +4989,12 @@ inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlT
     volume_layout.controls_center_y = volume_layout.arc_size / 2 -
       volume_layout.btn_size / 2 - volume_layout.inset +
       control_modal_controls_down_px(volume_layout) + volume_down;
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+    lv_obj_set_size(ui.volume_arc, content_w - 48, 24);
+    lv_obj_align(ui.volume_arc, LV_ALIGN_CENTER, 0, 0);
+#else
     control_modal_apply_arc_layout(ui.volume_arc, volume_layout, ctx->width_compensation_percent);
+#endif
     ControlModalLayout volume_buttons_layout = media_volume_step_button_layout(volume_layout);
     volume_buttons_layout.btn_size = volume_buttons_layout.btn_size * 7 / 8;
     if (volume_buttons_layout.btn_size < control_modal_scaled_px(54, layout.short_side)) {
