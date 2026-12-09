@@ -3374,11 +3374,13 @@ inline void media_control_create_controls_tab_content(MediaControlCtx *ctx) {
     apply_text_width_compensation(ui.artist_lbl);
   }
 
+#ifndef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
   if (media_control_shuffle_supported(ctx)) {
     ui.shuffle_btn = media_control_create_icon_button(
       ui.content_box, find_icon("Shuffle"), ctx->icon_font, ctx->accent_color,
       ctx->width_compensation_percent);
   }
+#endif
   ui.previous_btn = media_control_create_icon_button(
     ui.content_box, find_icon("Skip Previous"), ctx->icon_font, ctx->accent_color,
     ctx->width_compensation_percent);
@@ -3389,12 +3391,14 @@ inline void media_control_create_controls_tab_content(MediaControlCtx *ctx) {
   ui.next_btn = media_control_create_icon_button(
     ui.content_box, find_icon("Skip Next"), ctx->icon_font, ctx->accent_color,
     ctx->width_compensation_percent);
+#ifndef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
   if (media_control_repeat_supported(ctx)) {
     ui.repeat_btn = media_control_create_icon_button(
       ui.content_box, find_icon("Repeat"), ctx->icon_font, ctx->accent_color,
       ctx->width_compensation_percent);
     ui.repeat_icon_lbl = ui.repeat_btn ? lv_obj_get_child(ui.repeat_btn, 0) : nullptr;
   }
+#endif
   if (ui.shuffle_btn) lv_obj_add_event_cb(ui.shuffle_btn, [](lv_event_t *) {
     MediaControlModalUi &ui = media_control_modal_ui();
     if (!media_control_action_allowed(ui.active)) return;
@@ -4601,10 +4605,6 @@ inline void media_control_ensure_tab_content(MediaControlCtx *ctx) {
     ui.controls_box = ui.content_box;
     media_control_create_controls_tab_content(ctx);
 #ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
-    if (media_control_progress_supported(ctx)) {
-      ui.progress_box = ui.content_box;
-      media_control_create_progress_tab_content(ctx);
-    }
     ui.volume_box = ui.content_box;
     media_control_create_volume_tab_content(ctx);
 #endif
@@ -4718,9 +4718,9 @@ inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlT
     lv_obj_align(ui.content_box, LV_ALIGN_TOP_LEFT, 42, 6);
     const int album_side = std::min(108, static_cast<int>(content_h) - 4);
     const int left = album_side + 16;
-    const int right = content_w - 132;
+    const int right = content_w - 152;
     const int middle = right - left - 12;
-    const int bottom = content_h - 32;
+    const int bottom = content_h - 50;
     auto place = [](lv_obj_t *obj, int x, int y, int w, int h) {
       if (!obj) return;
       lv_obj_set_size(obj, w, h);
@@ -4731,56 +4731,49 @@ inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlT
     if (ui.title_lbl) {
       lv_label_set_display_text(ui.title_lbl, ui.display_title.c_str());
       lv_label_set_long_mode(ui.title_lbl, LV_LABEL_LONG_DOT);
-      place(ui.title_lbl, left, 0, middle, 24);
+      place(ui.title_lbl, left, 5, middle, 30);
     }
     if (ui.artist_lbl) {
       lv_label_set_display_text(ui.artist_lbl, ui.display_artist.c_str());
       lv_label_set_long_mode(ui.artist_lbl, LV_LABEL_LONG_DOT);
       if (ctx->label_font) lv_obj_set_style_text_font(ui.artist_lbl, ctx->label_font, LV_PART_MAIN);
-      place(ui.artist_lbl, left, 25, middle, 22);
+      place(ui.artist_lbl, left, 36, middle, 26);
     }
-    if (ui.progress_slider) {
-      place(ui.progress_slider, left + 4, 51, middle - 8, 10);
-      lv_obj_set_style_radius(ui.progress_slider, 9, LV_PART_MAIN);
-      lv_obj_update_layout(ui.content_box);
-      ui.progress_layout_ready = true;
-      ui.progress_refresh_pending = true;
-      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_slider, false);
-      if (ui.progress_fill) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_fill, false);
-      if (ui.progress_handle) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_handle, false);
-    }
-    if (ui.progress_time_lbl) {
-      if (ctx->label_font) lv_obj_set_style_text_font(ui.progress_time_lbl, ctx->label_font, LV_PART_MAIN);
-      place(ui.progress_time_lbl, left, 63, middle, 20);
-      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_time_lbl, false);
-    }
-    lv_obj_t *transport[] = {ui.shuffle_btn, ui.previous_btn, ui.play_btn, ui.next_btn, ui.repeat_btn};
+    lv_obj_t *transport[] = {ui.previous_btn, ui.play_btn, ui.next_btn};
     int count = 0;
     for (auto *btn : transport) if (btn) ++count;
-    int x = left + (middle - count * 42) / 2;
+    int x = left + (middle - (count * 56 - 8)) / 2;
     for (auto *btn : transport) {
       if (!btn) continue;
-      place(btn, x, bottom, 30, 30);
-      lv_obj_set_style_radius(btn, 18, LV_PART_MAIN);
+      place(btn, x, bottom, 48, 48);
+      lv_obj_set_style_radius(btn, 24, LV_PART_MAIN);
       if (auto *label = lv_obj_get_child(btn, 0)) {
-        lv_obj_set_style_transform_zoom(label, 150, LV_PART_MAIN);
+        lv_obj_set_style_transform_zoom(label, 200, LV_PART_MAIN);
         light_control_center_icon_label(label);
       }
-      x += 42;
+      x += 56;
     }
     const int arc_side = std::min<int>(68, content_h - 58);
-    place(ui.volume_arc, right + (132 - arc_side) / 2, 0, arc_side, arc_side);
+    place(ui.volume_arc, right + (152 - arc_side) / 2, 0, arc_side, arc_side);
     if (ui.volume_arc) {
       lv_obj_set_style_arc_width(ui.volume_arc, 7, LV_PART_MAIN);
       lv_obj_set_style_arc_width(ui.volume_arc, 7, LV_PART_INDICATOR);
     }
     if (ui.volume_pct_lbl) {
       if (ctx->title_font) lv_obj_set_style_text_font(ui.volume_pct_lbl, ctx->title_font, LV_PART_MAIN);
-      place(ui.volume_pct_lbl, right + 26, arc_side / 2 - 12, 80, 28);
+      place(ui.volume_pct_lbl, right + 36, arc_side / 2 - 12, 80, 28);
     }
-    place(ui.volume_group_lbl, right, arc_side + 1, 132, 20);
-    place(ui.volume_minus_btn, right + 20, bottom, 30, 30);
-    place(ui.volume_plus_btn, right + 76, bottom, 30, 30);
+    place(ui.volume_group_lbl, right, arc_side + 1, 152, 20);
+    place(ui.volume_minus_btn, right + 18, bottom, 48, 48);
+    place(ui.volume_plus_btn, right + 86, bottom, 48, 48);
+    for (auto *btn : {ui.volume_minus_btn, ui.volume_plus_btn}) {
+      if (!btn) continue;
+      lv_obj_set_style_radius(btn, 24, LV_PART_MAIN);
+      if (auto *label = lv_obj_get_child(btn, 0)) {
+        lv_obj_set_style_transform_zoom(label, 220, LV_PART_MAIN);
+        light_control_center_icon_label(label);
+      }
+    }
     if (!switching) media_control_apply_tab_visibility();
     media_control_refresh_modal(ctx);
     if (ui.tab_row) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.tab_row, true);
