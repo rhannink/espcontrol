@@ -233,6 +233,8 @@ struct ClimateControlModalUi {
 #ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
   lv_obj_t *actual_label = nullptr;
   lv_obj_t *actual_value = nullptr;
+  lv_obj_t *actual_row = nullptr;
+  lv_obj_t *actual_unit = nullptr;
 #endif
   lv_obj_t *target_chip = nullptr;
   lv_obj_t *minus_btn = nullptr;
@@ -1667,7 +1669,7 @@ inline void climate_set_dial_controls_visible(bool visible) {
   climate_set_obj_visible(ui.current_dot, false);
   climate_set_obj_visible(ui.handle_dot, false);
   climate_set_obj_visible(ui.actual_label, visible);
-  climate_set_obj_visible(ui.actual_value, visible);
+  climate_set_obj_visible(ui.actual_row, visible);
   show_step_buttons = visible;
 #else
   climate_set_obj_visible(ui.arc, visible);
@@ -2131,8 +2133,9 @@ inline void climate_control_set_modal_value(ClimateControlCtx *ctx) {
   climate_set_obj_visible(ui.chips, false);
 #ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
   if (ui.actual_value) {
-    auto actual = climate_card_value_with_unit(climate_card_actual_value(ctx));
+    auto actual = climate_card_actual_value(ctx);
     lv_label_set_display_text(ui.actual_value, actual.c_str());
+    if (ui.actual_unit) lv_label_set_display_text(ui.actual_unit, actual.empty() || actual == "--" ? "" : display_temperature_unit_symbol());
   }
   climate_set_step_button_enabled(ui.minus_btn, temp_enabled);
   climate_set_step_button_enabled(ui.plus_btn, temp_enabled);
@@ -2230,7 +2233,10 @@ inline void climate_control_layout_modal(ClimateControlCtx *ctx) {
 #ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
   const int center_x = 20;
   if (ui.actual_label) lv_obj_align(ui.actual_label, LV_ALIGN_CENTER, -layout.panel_w / 4, -layout.panel_h / 4);
-  if (ui.actual_value) lv_obj_align(ui.actual_value, LV_ALIGN_CENTER, -layout.panel_w / 4, 10);
+  if (ui.actual_row) {
+    lv_obj_update_layout(ui.actual_row);
+    lv_obj_align(ui.actual_row, LV_ALIGN_CENTER, -layout.panel_w / 4, 10);
+  }
   lv_obj_align(ui.status_lbl, LV_ALIGN_CENTER, center_x, -layout.panel_h / 4);
   lv_obj_set_style_translate_y(ui.status_lbl, 0, LV_PART_MAIN);
   lv_obj_align(ui.target_row, LV_ALIGN_CENTER, center_x, 10);
@@ -2627,10 +2633,27 @@ inline void climate_control_open_modal(ClimateControlCtx *ctx) {
   lv_label_set_display_text(ui.actual_label, espcontrol_i18n("Current temperature"));
   lv_obj_set_style_text_color(ui.actual_label, lv_color_hex(current_theme().text_muted), LV_PART_MAIN);
   if (ctx->label_font) lv_obj_set_style_text_font(ui.actual_label, ctx->label_font, LV_PART_MAIN);
-  ui.actual_value = lv_label_create(ui.panel);
+  ui.actual_row = lv_obj_create(ui.panel);
+  lv_obj_set_size(ui.actual_row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+  lv_obj_set_style_bg_opa(ui.actual_row, LV_OPA_TRANSP, LV_PART_MAIN);
+  lv_obj_set_style_border_width(ui.actual_row, 0, LV_PART_MAIN);
+  lv_obj_set_style_pad_all(ui.actual_row, 0, LV_PART_MAIN);
+  lv_obj_set_style_pad_column(ui.actual_row, 4, LV_PART_MAIN);
+  lv_obj_set_layout(ui.actual_row, LV_LAYOUT_FLEX);
+  lv_obj_set_style_flex_flow(ui.actual_row, LV_FLEX_FLOW_ROW, LV_PART_MAIN);
+  lv_obj_set_style_flex_cross_place(ui.actual_row, LV_FLEX_ALIGN_END, LV_PART_MAIN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(ui.actual_row, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.actual_row, false);
+  ui.actual_value = lv_label_create(ui.actual_row);
   lv_label_set_display_text(ui.actual_value, "--");
   lv_obj_set_style_text_color(ui.actual_value, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
   lv_obj_set_style_text_font(ui.actual_value, lv_obj_get_style_text_font(ui.target_lbl, LV_PART_MAIN), LV_PART_MAIN);
+  apply_text_width_compensation(ui.actual_value);
+  ui.actual_unit = lv_label_create(ui.actual_row);
+  lv_obj_set_style_text_color(ui.actual_unit, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
+  lv_obj_set_style_text_align(ui.actual_unit, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+  lv_obj_set_style_text_font(ui.actual_unit, lv_obj_get_style_text_font(ui.unit_lbl, LV_PART_MAIN), LV_PART_MAIN);
+  apply_text_width_compensation(ui.actual_unit);
 #endif
 
   ui.minus_btn = control_modal_create_round_button(ui.panel, 72, find_icon("Minus"), ctx->icon_font,
