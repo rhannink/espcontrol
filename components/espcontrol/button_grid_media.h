@@ -48,6 +48,9 @@ struct MediaControlCtx {
   uint32_t track_position_reset_until_ms = 0;
   int current_pct = 0;
   int reported_volume_pct = 0;
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  int mute_restore_pct = 0;
+#endif
   bool reported_volume_known = false;
   int max_pct = 100;
   int pending_pct = -1;
@@ -130,6 +133,7 @@ struct MediaControlModalUi {
   lv_obj_t *content_box = nullptr;
   lv_obj_t *controls_box = nullptr;
 #ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  lv_obj_t *mute_btn = nullptr;
   lv_obj_t *album_surface = nullptr;
   lv_timer_t *album_timer = nullptr;
 #endif
@@ -2989,6 +2993,16 @@ inline void media_control_refresh_volume_controls(MediaControlCtx *ctx) {
       arc_interactive ? LV_OPA_COVER : LV_OPA_TRANSP,
       LV_PART_KNOB);
   }
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  if (ui.mute_btn) {
+    const bool enabled = ctx->available && !grouped && ctx->volume_known &&
+      ctx->volume_control_mode == espcontrol::media::VolumeControlMode::ABSOLUTE &&
+      (ctx->current_pct > 0 || ctx->mute_restore_pct > 0);
+    media_volume_set_button_enabled(ui.mute_btn, enabled);
+    if (auto *label = lv_obj_get_child(ui.mute_btn, 0))
+      lv_label_set_text(label, ctx->current_pct == 0 && ctx->mute_restore_pct > 0 ? "ON" : "M");
+  }
+#endif
   media_volume_set_button_enabled(
     ui.volume_minus_btn,
     grouped ? group_known && group_pct > 0 :
@@ -3664,6 +3678,27 @@ inline void media_control_create_volume_tab_content(MediaControlCtx *ctx) {
       media_control_apply_volume_percent(ui.active, pct + MEDIA_MODAL_VOLUME_STEP);
     }, LV_EVENT_CLICKED, nullptr);
   }
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  ui.mute_btn = control_modal_create_round_button(
+    ui.content_box, 48, "M", ctx->label_font,
+    theme_display_color(current_theme().border), theme_display_color(current_theme().surface_primary), ctx->width_compensation_percent);
+  if (ui.mute_btn) {
+    lv_obj_add_event_cb(ui.mute_btn, [](lv_event_t *) {
+      auto *ctx = media_control_modal_ui().active;
+      if (!ctx || !media_control_action_allowed(ctx) || !ctx->available ||
+          !ctx->volume_known || media_control_group_size(ctx) > 1 ||
+          ctx->volume_control_mode != espcontrol::media::VolumeControlMode::ABSOLUTE) return;
+      if (ctx->current_pct > 0) {
+        ctx->mute_restore_pct = ctx->current_pct;
+        media_control_apply_volume_percent(ctx, 0);
+      } else if (ctx->mute_restore_pct > 0) {
+        const int restore = ctx->mute_restore_pct;
+        ctx->mute_restore_pct = 0;
+        media_control_apply_volume_percent(ctx, restore);
+      }
+    }, LV_EVENT_CLICKED, nullptr);
+  }
+#endif
   media_control_refresh_volume_controls(ctx);
 }
 
@@ -4580,6 +4615,7 @@ inline void media_control_clear_tab_content() {
   if (ui.album_timer) lv_timer_del(ui.album_timer);
   ui.album_timer = nullptr;
   ui.album_surface = nullptr;
+  ui.mute_btn = nullptr;
 #endif
 #if defined(ESPCONTROL_LOW_HEAP_MEDIA_CONTROL) && LV_USE_SNAPSHOT
   if (ui.speaker_render_timer) {
@@ -4757,7 +4793,7 @@ inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlT
     lv_obj_align(ui.content_box, LV_ALIGN_TOP_LEFT, 42, 6);
     const int album_side = std::min(108, static_cast<int>(content_h) - 4);
     const int left = album_side + 16;
-    const int right = content_w - 152;
+    const int right = content_w - 172;
     const int middle = right - left - 12;
     const int bottom = content_h - 50;
     auto place = [](lv_obj_t *obj, int x, int y, int w, int h) {
@@ -4792,14 +4828,15 @@ inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlT
       }
       x += 56;
     }
-    place(ui.volume_arc, right + 12, 35, 128, 24);
+    place(ui.volume_arc, right + 12, 35, 148, 24);
     if (ui.volume_pct_lbl) {
       if (ctx->title_font) lv_obj_set_style_text_font(ui.volume_pct_lbl, ctx->title_font, LV_PART_MAIN);
-      place(ui.volume_pct_lbl, right, 2, 152, 30);
+      place(ui.volume_pct_lbl, right, 2, 172, 30);
     }
-    place(ui.volume_group_lbl, right, 61, 152, 20);
-    place(ui.volume_minus_btn, right + 18, bottom, 48, 48);
-    place(ui.volume_plus_btn, right + 86, bottom, 48, 48);
+    place(ui.volume_group_lbl, right, 61, 172, 20);
+    place(ui.volume_minus_btn, right + 6, bottom, 48, 48);
+    place(ui.volume_plus_btn, right + 118, bottom, 48, 48);
+    place(ui.mute_btn, right + 62, bottom, 48, 48);
     for (auto *btn : {ui.volume_minus_btn, ui.volume_plus_btn}) {
       if (!btn) continue;
       lv_obj_set_style_radius(btn, 24, LV_PART_MAIN);
