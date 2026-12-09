@@ -1014,6 +1014,11 @@ inline ControlModalLayout climate_control_calc_layout(ClimateControlCtx *ctx) {
       layout.controls_center_y += control_shift;
     }
   }
+  #ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  layout.arc_size = std::min<int>(100, layout.panel_h - 24);
+  layout.arc_center_x = -layout.panel_w / 4;
+  layout.arc_center_y = 0;
+  #endif
   return layout;
 }
 
@@ -2200,6 +2205,17 @@ inline void climate_control_layout_modal(ClimateControlCtx *ctx) {
   if (controls_layout.controls_gap < 6) controls_layout.controls_gap = 6;
   controls_layout.controls_center_y = step_buttons_center_y;
   control_modal_apply_step_buttons_layout(ui.minus_btn, ui.plus_btn, controls_layout);
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  const int center_x = 20;
+  lv_obj_align(ui.status_lbl, LV_ALIGN_CENTER, center_x, -layout.panel_h / 4);
+  lv_obj_set_style_translate_y(ui.status_lbl, 0, LV_PART_MAIN);
+  lv_obj_align(ui.target_row, LV_ALIGN_CENTER, center_x, 10);
+  if (ui.unit_lbl) lv_obj_set_style_translate_y(ui.unit_lbl, 0, LV_PART_MAIN);
+  lv_obj_set_size(ui.minus_btn, 48, 48);
+  lv_obj_set_size(ui.plus_btn, 48, 48);
+  lv_obj_align(ui.minus_btn, LV_ALIGN_CENTER, layout.panel_w / 4 + 8, 8);
+  lv_obj_align(ui.plus_btn, LV_ALIGN_CENTER, layout.panel_w / 4 + 68, 8);
+#endif
   if (ui.range_toggle) {
     lv_coord_t toggle_h = control_modal_scaled_px(
       compact_portrait ? 48 : 52, layout.short_side);
