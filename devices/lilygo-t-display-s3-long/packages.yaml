@@ -15,7 +15,7 @@ substitutions:
   screen_width: "640"
   screen_height: "180"
   content_width: "560"
-  setup_icon_font_id: font_icon_status
+  setup_icon_font_id: font_icon_setup
   setup_title_font_id: font_media_control_title
   setup_body_font_id: font_text_small
   setup_pad_row: "3"
