@@ -180,6 +180,12 @@ struct MediaControlModalUi {
   uint32_t speaker_last_scroll_ms = 0;
 };
 
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+constexpr int MEDIA_MODAL_VOLUME_STEP = 5;
+#else
+constexpr int MEDIA_MODAL_VOLUME_STEP = espcontrol::media::volume_increment;
+#endif
+
 constexpr uint32_t MEDIA_GROUP_ACTION_TIMEOUT_MS = 12000;
 
 inline MediaControlModalUi &media_control_modal_ui() {
@@ -3646,7 +3652,7 @@ inline void media_control_create_volume_tab_content(MediaControlCtx *ctx) {
       if (!media_control_action_allowed(ui.active)) return;
       int pct = ui.active->current_pct;
       media_control_group_volume_percent(ui.active, &pct);
-      media_control_apply_volume_percent(ui.active, pct - espcontrol::media::volume_increment);
+      media_control_apply_volume_percent(ui.active, pct - MEDIA_MODAL_VOLUME_STEP);
     }, LV_EVENT_CLICKED, nullptr);
   }
   if (ui.volume_plus_btn) {
@@ -3655,7 +3661,7 @@ inline void media_control_create_volume_tab_content(MediaControlCtx *ctx) {
       if (!media_control_action_allowed(ui.active)) return;
       int pct = ui.active->current_pct;
       media_control_group_volume_percent(ui.active, &pct);
-      media_control_apply_volume_percent(ui.active, pct + espcontrol::media::volume_increment);
+      media_control_apply_volume_percent(ui.active, pct + MEDIA_MODAL_VOLUME_STEP);
     }, LV_EVENT_CLICKED, nullptr);
   }
   media_control_refresh_volume_controls(ctx);
