@@ -333,6 +333,8 @@ struct LightControlModalUi {
   lv_obj_t *temp_slider_fill = nullptr;
   lv_obj_t *temp_slider_handle = nullptr;
   lv_obj_t *color_grid = nullptr;
+  lv_obj_t *long_brightness_label = nullptr;
+  lv_obj_t *long_temperature_label = nullptr;
   LightControlCtx *active = nullptr;
   LightControlTab tab = LightControlTab::POWER;
 };
@@ -459,6 +461,9 @@ inline void light_control_set_modal_value(LightControlCtx *ctx, int pct) {
   if (!light_modal_context_current(ctx) || ui.active != ctx) return;
   if (ctx->dragging_slider) return;
   pct = slider_clamp_pct(pct);
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  if (ui.long_brightness_label) lv_label_set_text_fmt(ui.long_brightness_label, "%s %d%%", espcontrol_i18n("Brightness"), pct);
+#endif
   if (ui.slider) {
     ctx->updating_slider = true;
     lv_slider_set_value(ui.slider, pct, LV_ANIM_OFF);
@@ -474,6 +479,16 @@ inline void light_control_apply_modal_power(LightControlCtx *ctx) {
   if (!light_modal_context_current(ctx) || ui.active != ctx) return;
   lv_obj_t *on_label = ui.power_on_btn ? lv_obj_get_child(ui.power_on_btn, 0) : nullptr;
   lv_obj_t *off_label = ui.power_off_btn ? lv_obj_get_child(ui.power_off_btn, 0) : nullptr;
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  if (ui.power_group) {
+    lv_obj_set_style_bg_color(ui.power_group, lv_color_hex(ctx->on ? ctx->accent_color : theme_display_color(current_theme().surface_primary)), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(ui.power_group, LV_OPA_COVER, LV_PART_MAIN);
+  }
+  if (ui.power_on_btn) lv_obj_set_style_bg_opa(ui.power_on_btn, LV_OPA_TRANSP, LV_PART_MAIN);
+  if (on_label) lv_obj_set_style_text_color(on_label, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
+  if (ui.power_off_btn) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.power_off_btn, true);
+  return;
+#endif
   if (ui.power_on_btn) {
     theme_set_content_background(ui.power_on_btn, ctx->on);
     lv_obj_set_style_bg_color(
@@ -534,6 +549,9 @@ inline void light_control_set_temp_modal_value(LightControlCtx *ctx, int kelvin)
   if (ctx->dragging_temp_slider) return;
   if (kelvin < ctx->kelvin_min) kelvin = ctx->kelvin_min;
   if (kelvin > ctx->kelvin_max) kelvin = ctx->kelvin_max;
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  if (ui.long_temperature_label) lv_label_set_text_fmt(ui.long_temperature_label, "%d K", kelvin);
+#endif
   if (ui.temp_slider) {
     ctx->updating_temp_slider = true;
     lv_slider_set_value(ui.temp_slider, light_control_kelvin_to_pct(ctx, kelvin), LV_ANIM_OFF);
@@ -573,6 +591,13 @@ inline void light_control_apply_tab_visibility() {
   bool show_brightness = ui.tab == LightControlTab::BRIGHTNESS;
   bool show_temperature = ui.tab == LightControlTab::TEMPERATURE;
   bool show_color = ui.tab == LightControlTab::COLOR;
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  show_tab_bar = false;
+  show_power = true;
+  show_brightness = visible_tabs.contains(LightControlTab::BRIGHTNESS);
+  show_temperature = visible_tabs.contains(LightControlTab::TEMPERATURE);
+  show_color = false;  // LilyGO Long: omit preset color swatches.
+#endif
   if (ui.tab_row) {
     if (show_tab_bar) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.tab_row, false);
     else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.tab_row, true);
@@ -728,6 +753,15 @@ inline void light_control_update_slider_fill(lv_obj_t *slider, lv_obj_t *fill,
   pct = slider_clamp_pct(pct);
   theme_set_content_background(fill);
   lv_obj_set_style_bg_color(fill, fill_color, LV_PART_MAIN);
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  if (width > height) {
+    lv_obj_set_size(fill, std::max<int>(1, width * pct / 100), height);
+    lv_obj_align(fill, LV_ALIGN_LEFT_MID, 0, 0);
+    lv_obj_move_foreground(fill);
+    if (handle) lv_obj_move_foreground(handle);
+    return;
+  }
+#endif
   lv_coord_t fill_h = light_control_slider_fill_height(slider, pct);
   lv_obj_set_size(fill, width, fill_h);
   lv_obj_set_style_radius(fill, 0, LV_PART_MAIN);
@@ -741,6 +775,23 @@ inline void light_control_update_slider_handle(lv_obj_t *slider, lv_obj_t *handl
   lv_coord_t width = lv_obj_get_width(slider);
   lv_coord_t height = lv_obj_get_height(slider);
   if (width <= 0 || height <= 0) return;
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  if (width > height) {
+    // Full-height round thumb within the horizontal track.
+    const int diameter = height;
+    const int x = (width - diameter) * slider_clamp_pct(pct) / 100;
+    lv_obj_set_size(handle, diameter, diameter);
+    lv_obj_set_style_radius(handle, LV_RADIUS_CIRCLE, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(handle, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
+    lv_obj_set_style_border_width(handle, 1, LV_PART_MAIN);
+    lv_obj_set_style_border_color(handle, lv_color_hex(theme_display_color(current_theme().surface_primary)), LV_PART_MAIN);
+    lv_obj_set_style_border_opa(handle, LV_OPA_30, LV_PART_MAIN);
+    lv_obj_align(handle, LV_ALIGN_LEFT_MID, x, 0);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(handle, false);
+    lv_obj_move_foreground(handle);
+    return;
+  }
+#endif
   lv_coord_t handle_w = width * 3 / 5;
   if (handle_w < 20) handle_w = 20;
   if (handle_w > width - 12) handle_w = width - 12;
@@ -904,6 +955,70 @@ inline void light_control_layout_modal(LightControlCtx *ctx) {
     control_modal_layout_tab_button(tab_btn, layout, tabs_layout, i, active);
   }
 
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  // Horizontal tracks in separate columns on the ultra-wide panel.
+  const int w = layout.panel_w;
+  const int h = layout.panel_h;
+  const int top = std::min(70, h - 40);
+  const int body_h = std::max(32, h - top - 8);
+  const int column = (w - 124) / 2;
+  auto place = [&](lv_obj_t *obj, int x, int width, int height) {
+    if (!obj) return;
+    lv_obj_set_size(obj, width, height);
+    lv_obj_align(obj, LV_ALIGN_TOP_LEFT, x, top);
+  };
+  light_control_layout_slider(ui.slider, column - 12, body_h, 0, 100);
+  light_control_layout_slider(ui.temp_slider, column - 12, body_h, 0, 100);
+  const int track_width = column - 16;
+  auto place_track = [&](lv_obj_t *slider, int x) {
+    if (!slider) return;
+    lv_obj_set_style_min_width(slider, track_width, LV_PART_MAIN);
+    lv_obj_set_style_max_width(slider, track_width, LV_PART_MAIN);
+    lv_obj_set_style_pad_all(slider, 0, LV_PART_MAIN);
+    lv_obj_set_style_transform_width(slider, 0, LV_PART_MAIN);
+    place(slider, x, track_width, 32);
+  };
+  place_track(ui.slider, 44);
+  place_track(ui.temp_slider, 44 + column);
+  auto label = [&](lv_obj_t *&obj, const char *name, int x) {
+    if (!obj) obj = lv_label_create(ui.panel);
+    if (!obj) return;
+    lv_label_set_text(obj, name);
+    if (ctx->label_font) lv_obj_set_style_text_font(obj, ctx->label_font, LV_PART_MAIN);
+    lv_obj_set_style_text_color(obj, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
+    lv_obj_set_style_text_opa(obj, LV_OPA_COVER, LV_PART_MAIN);
+    lv_label_set_long_mode(obj, LV_LABEL_LONG_DOT);
+    lv_obj_set_width(obj, track_width);
+    lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    lv_obj_set_style_transform_zoom(obj, 218, LV_PART_MAIN);
+    lv_obj_set_style_transform_pivot_x(obj, track_width / 2, LV_PART_MAIN);
+    lv_obj_align(obj, LV_ALIGN_TOP_LEFT, x, top - 26);
+  };
+  if (ui.slider && visible_tabs.contains(LightControlTab::BRIGHTNESS)) label(ui.long_brightness_label, espcontrol_i18n("Brightness"), 44);
+  if (ui.temp_slider && visible_tabs.contains(LightControlTab::TEMPERATURE)) label(ui.long_temperature_label, espcontrol_i18n("Color temperature"), 44 + column);
+  constexpr int power_size = 54;
+  place(ui.power_group, w - 60, power_size, power_size);
+  lv_obj_align(ui.power_group, LV_ALIGN_TOP_LEFT, w - 60, top + (32 - power_size) / 2);
+  lv_obj_set_style_radius(ui.power_group, power_size / 2, LV_PART_MAIN);
+  if (ui.power_on_btn) {
+    lv_obj_set_size(ui.power_on_btn, power_size, power_size);
+    lv_obj_center(ui.power_on_btn);
+    auto *icon = lv_obj_get_child(ui.power_on_btn, 0);
+    if (icon) {
+      lv_obj_set_style_transform_zoom(icon, 200, LV_PART_MAIN);
+      light_control_center_icon_label(icon);
+    }
+  }
+  if (ui.power_off_btn) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.power_off_btn, true);
+  if (ui.slider) lv_obj_set_style_radius(ui.slider, 16, LV_PART_MAIN);
+  if (ui.temp_slider) lv_obj_set_style_radius(ui.temp_slider, 16, LV_PART_MAIN);
+  lv_obj_update_layout(ui.panel);
+  light_control_set_modal_value(ctx, light_control_display_pct(ctx));
+  light_control_set_temp_modal_value(ctx, ctx->current_kelvin);
+  light_control_apply_tab_visibility();
+  if (ui.back_btn) lv_obj_move_foreground(ui.back_btn);
+  return;
+#endif
   const espcontrol::modal::ContentLayout content = control_modal_calc_content_layout(
     layout, tabs_layout, show_tab_bar, 160);
   lv_coord_t slider_h = content.height;
@@ -1026,8 +1141,16 @@ inline void light_control_open_modal(LightControlCtx *ctx) {
   ui.power_off_btn = light_control_create_power_button(
     ui.power_group, ctx->icon_font, ctx->width_compensation_percent, false);
   ui.power_toggle.callback = light_control_toggle_modal_power;
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(ui.power_group, true);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.power_group, false);
+  lv_obj_add_event_cb(ui.power_group, [](lv_event_t *) {
+    light_control_toggle_modal_power();
+  }, LV_EVENT_CLICKED, nullptr);
+#else
   control_modal_setup_binary_toggle(
     ui.power_group, ui.power_on_btn, ui.power_off_btn, &ui.power_toggle);
+#endif
 
   ui.slider = lv_slider_create(ui.panel);
   light_control_style_slider(ui.slider, ctx->accent_color);

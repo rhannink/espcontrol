@@ -14,6 +14,10 @@
 namespace espcontrol::pages {
 struct PageMediaControlModalEnvironment {
   PageMediaStateRuntime* media{nullptr};
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  PageCoverArtView* artwork{nullptr};
+  PageBindingToken artwork_token{};
+#endif
   uint32_t accent_color{DEFAULT_ACCENT_COLOR}, secondary_color{0x212121}, tertiary_color{0x424242};
   const lv_font_t *title_font{nullptr}, *label_font{nullptr}, *number_font{nullptr}, *icon_font{nullptr};
   int width_compensation_percent{100};
@@ -62,11 +66,16 @@ struct PageMediaControlModalFamily {
   static bool initialize_context(Context& ctx, const ParsedCfg& config, const Environment& environment) {
     if (!environment.media) return false;
     BtnSlot empty{};
-    return create_media_control_context(empty, config, environment.accent_color, environment.secondary_color,
+    const bool initialized = create_media_control_context(empty, config, environment.accent_color, environment.secondary_color,
                                         environment.tertiary_color, environment.title_font,
                                         environment.label_font, environment.number_font,
                                         environment.icon_font, environment.width_compensation_percent,
                                         &ctx) == &ctx;
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+    ctx.modal_artwork = environment.artwork;
+    ctx.modal_artwork_token = environment.artwork_token;
+#endif
+    return initialized;
   }
   static bool initialize_state(Context&, State& state, const ParsedCfg& config,
                                const Environment& environment, size_t gesture_capacity) {

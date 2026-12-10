@@ -18,7 +18,7 @@
 
 substitutions:
   espcontrol_component_url: "https://github.com/rhannink/espcontrol"
-  espcontrol_component_ref: "fix/lilygo-esphome-2026-11"
+  espcontrol_component_ref: "fix/lilygo-long-layout"
   icon_font_file: "https://raw.githubusercontent.com/rhannink/espcontrol/${espcontrol_component_ref}/common/assets/fonts/espcontrol-icons.ttf"
   mdi_font_file: "https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/fonts/materialdesignicons-webfont.ttf"
 

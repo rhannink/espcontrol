@@ -13,6 +13,13 @@ font:
     bpp: 4
     glyphs: !include ../../../common/assets/icon_glyphs.yaml
 
+  # Compact setup icons, including startup and Home Assistant logos
+  - file: '${icon_font_file}'
+    id: font_icon_setup
+    size: 24
+    bpp: 4
+    glyphs: !include ../../../common/assets/icon_glyphs.yaml
+
   # Smaller card icons
   - file: '${icon_font_file}'
     id: font_icon_card
@@ -60,7 +67,7 @@ font:
   # Media cover-art screensaver title
   - file: "gfonts://Roboto@Light"
     id: font_cover_art_title
-    size: 70
+    size: 30
     bpp: 4
     glyphs: !include ../../../common/assets/text_glyphs.yaml
     extras:
@@ -70,7 +77,7 @@ font:
   # Media control modal title
   - file: "gfonts://Roboto@Light"
     id: font_media_control_title
-    size: 60
+    size: 24
     bpp: 4
     glyphs: !include ../../../common/assets/text_glyphs.yaml
     extras:
@@ -80,7 +87,7 @@ font:
   # Media cover-art screensaver artist
   - file: "gfonts://Roboto@Light"
     id: font_cover_art_artist
-    size: 40
+    size: 20
     bpp: 4
     glyphs: !include ../../../common/assets/text_glyphs.yaml
     extras:
@@ -100,15 +107,15 @@ font:
     size: 44
     bpp: 4
     glyphs:
-      - "0123456789.-°/%"
+      - "0123456789.-°/%CF"
       - ":"
       - " dhms"
 
   # Large sensor values
   - file: "gfonts://Roboto@Thin"
     id: font_number_value_large
-    size: 110
+    size: 48
     bpp: 4
     glyphs:
-      - "0123456789.-°/%"
+      - "0123456789.-°/%CF"
       - ":"

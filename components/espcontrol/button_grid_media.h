@@ -5,6 +5,8 @@
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
 
 #include "cover_art.h"
+#include "page_cover_art_view.h"
+#include "page_cover_art_frame.h"
 #include "media_playback_modes.h"
 #include "media_power_capability.h"
 #include "media_control_tabs.h"
@@ -46,6 +48,9 @@ struct MediaControlCtx {
   uint32_t track_position_reset_until_ms = 0;
   int current_pct = 0;
   int reported_volume_pct = 0;
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  int mute_restore_pct = 0;
+#endif
   bool reported_volume_known = false;
   int max_pct = 100;
   int pending_pct = -1;
@@ -68,6 +73,10 @@ struct MediaControlCtx {
   bool state_known = false;
   bool playing = false;
   bool cover_art_mode = false;
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  espcontrol::pages::PageCoverArtView *modal_artwork = nullptr;
+  espcontrol::pages::PageBindingToken modal_artwork_token{};
+#endif
   bool highlight_playing = true;
   bool volume_known = false;
   bool label_shows_status = false;
@@ -123,6 +132,11 @@ struct MediaControlModalUi {
   lv_obj_t *power_tab = nullptr;
   lv_obj_t *content_box = nullptr;
   lv_obj_t *controls_box = nullptr;
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  lv_obj_t *mute_btn = nullptr;
+  lv_obj_t *album_surface = nullptr;
+  lv_timer_t *album_timer = nullptr;
+#endif
   lv_obj_t *progress_box = nullptr;
   lv_obj_t *volume_box = nullptr;
   lv_obj_t *title_lbl = nullptr;
@@ -2973,6 +2987,16 @@ inline void media_control_refresh_volume_controls(MediaControlCtx *ctx) {
       arc_interactive ? LV_OPA_COVER : LV_OPA_TRANSP,
       LV_PART_KNOB);
   }
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  if (ui.mute_btn) {
+    const bool enabled = ctx->available && !grouped && ctx->volume_known &&
+      ctx->volume_control_mode == espcontrol::media::VolumeControlMode::ABSOLUTE &&
+      (ctx->current_pct > 0 || ctx->mute_restore_pct > 0);
+    media_volume_set_button_enabled(ui.mute_btn, enabled);
+    if (auto *label = lv_obj_get_child(ui.mute_btn, 0))
+      lv_label_set_text(label, find_icon(ctx->current_pct == 0 && ctx->mute_restore_pct > 0 ? "Volume High" : "Speaker Off"));
+  }
+#endif
   media_volume_set_button_enabled(
     ui.volume_minus_btn,
     grouped ? group_known && group_pct > 0 :
@@ -3007,14 +3031,22 @@ inline void media_control_refresh_volume(MediaControlCtx *ctx) {
   }
   if (ui.volume_pct_lbl && !ctx->dragging_volume) {
     char buf[8];
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+    snprintf(buf, sizeof(buf), "%d%%", pct);
+#else
     snprintf(buf, sizeof(buf), "%d", pct);
+#endif
     lv_label_set_display_text(ui.volume_pct_lbl, buf);
   }
   if (ui.volume_arc && !ctx->dragging_volume) {
     ui.updating_volume = true;
-    lv_arc_set_range(
-      ui.volume_arc, 0, absolute ? media_control_volume_max_pct(ctx) : 100);
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+    lv_slider_set_range(ui.volume_arc, 0, absolute ? media_control_volume_max_pct(ctx) : 100);
+    lv_slider_set_value(ui.volume_arc, pct, LV_ANIM_OFF);
+#else
+    lv_arc_set_range(ui.volume_arc, 0, absolute ? media_control_volume_max_pct(ctx) : 100);
     lv_arc_set_value(ui.volume_arc, pct);
+#endif
     ui.updating_volume = false;
   }
   media_control_refresh_volume_controls(ctx);
@@ -3321,6 +3353,31 @@ inline void media_control_create_controls_tab_content(MediaControlCtx *ctx) {
   MediaControlModalUi &ui = media_control_modal_ui();
   if (!ctx || !ui.content_box || ui.title_lbl) return;
 
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  ui.album_surface = lv_obj_create(ui.content_box);
+  if (ui.album_surface) {
+    lv_obj_set_style_bg_color(ui.album_surface, lv_color_hex(ctx->secondary_color), LV_PART_MAIN);
+    lv_obj_set_style_radius(ui.album_surface, 8, LV_PART_MAIN);
+    lv_obj_set_style_border_width(ui.album_surface, 0, LV_PART_MAIN);
+    lv_obj_set_style_pad_all(ui.album_surface, 0, LV_PART_MAIN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(ui.album_surface, false);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.album_surface, false);
+    lv_obj_add_event_cb(ui.album_surface, [](lv_event_t *event) {
+      auto &u = media_control_modal_ui();
+      if (!u.active || !u.active->modal_artwork) return;
+      const auto art = u.active->modal_artwork->surface(u.active->modal_artwork_token);
+      if (!art.source) return;
+      espcontrol::pages::PageCoverArtFrame frame;
+      frame.source = art.source;
+      frame.fit = true;
+      frame.draw_image(u.album_surface, lv_event_get_layer(event));
+    }, LV_EVENT_DRAW_MAIN, nullptr);
+    ui.album_timer = lv_timer_create([](lv_timer_t *) {
+      auto &u = media_control_modal_ui();
+      if (u.album_surface) lv_obj_invalidate(u.album_surface);
+    }, 500, nullptr);
+  }
+#endif
   ui.title_lbl = lv_label_create(ui.content_box);
   if (!ui.title_lbl) return;
   lv_obj_set_style_text_color(ui.title_lbl, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
@@ -3339,11 +3396,13 @@ inline void media_control_create_controls_tab_content(MediaControlCtx *ctx) {
     apply_text_width_compensation(ui.artist_lbl);
   }
 
+#ifndef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
   if (media_control_shuffle_supported(ctx)) {
     ui.shuffle_btn = media_control_create_icon_button(
       ui.content_box, find_icon("Shuffle"), ctx->icon_font, ctx->accent_color,
       ctx->width_compensation_percent);
   }
+#endif
   ui.previous_btn = media_control_create_icon_button(
     ui.content_box, find_icon("Skip Previous"), ctx->icon_font, ctx->accent_color,
     ctx->width_compensation_percent);
@@ -3354,12 +3413,14 @@ inline void media_control_create_controls_tab_content(MediaControlCtx *ctx) {
   ui.next_btn = media_control_create_icon_button(
     ui.content_box, find_icon("Skip Next"), ctx->icon_font, ctx->accent_color,
     ctx->width_compensation_percent);
+#ifndef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
   if (media_control_repeat_supported(ctx)) {
     ui.repeat_btn = media_control_create_icon_button(
       ui.content_box, find_icon("Repeat"), ctx->icon_font, ctx->accent_color,
       ctx->width_compensation_percent);
     ui.repeat_icon_lbl = ui.repeat_btn ? lv_obj_get_child(ui.repeat_btn, 0) : nullptr;
   }
+#endif
   if (ui.shuffle_btn) lv_obj_add_event_cb(ui.shuffle_btn, [](lv_event_t *) {
     MediaControlModalUi &ui = media_control_modal_ui();
     if (!media_control_action_allowed(ui.active)) return;
@@ -3487,6 +3548,22 @@ inline void media_control_create_volume_tab_content(MediaControlCtx *ctx) {
   }
   media_control_refresh_group_member_volumes(ctx);
 
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  ui.volume_arc = lv_slider_create(ui.content_box);
+  if (!ui.volume_arc) return;
+  const bool absolute = ctx->volume_control_mode == espcontrol::media::VolumeControlMode::ABSOLUTE;
+  lv_slider_set_range(ui.volume_arc, 0, absolute ? media_control_volume_max_pct(ctx) : 100);
+  lv_slider_set_value(ui.volume_arc, absolute ? media_control_clamp_volume(ctx, ctx->current_pct) : media_clamp_percent(ctx->current_pct), LV_ANIM_OFF);
+  lv_obj_set_style_bg_color(ui.volume_arc, lv_color_hex(theme_display_color(current_theme().track_background)), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(ui.volume_arc, lv_color_hex(ctx->accent_color), LV_PART_INDICATOR);
+  lv_obj_set_style_bg_color(ui.volume_arc, lv_color_hex(current_theme().text_primary), LV_PART_KNOB);
+  for (auto part : {LV_PART_MAIN, LV_PART_INDICATOR, LV_PART_KNOB}) {
+    lv_obj_set_style_radius(ui.volume_arc, LV_RADIUS_CIRCLE, part);
+    lv_obj_set_style_bg_opa(ui.volume_arc, LV_OPA_COVER, part);
+    lv_obj_set_style_border_width(ui.volume_arc, 0, part);
+    lv_obj_set_style_pad_all(ui.volume_arc, 0, part);
+  }
+#else
   ui.volume_arc = lv_arc_create(ui.content_box);
   if (!ui.volume_arc) return;
   lv_arc_set_bg_angles(ui.volume_arc, 135, 45);
@@ -3508,6 +3585,7 @@ inline void media_control_create_volume_tab_content(MediaControlCtx *ctx) {
   lv_obj_set_style_border_width(ui.volume_arc, 0, LV_PART_KNOB);
   lv_obj_set_style_shadow_width(ui.volume_arc, 0, LV_PART_KNOB);
   espcontrol::lvgl_flags::set<LV_OBJ_FLAG_ADV_HITTEST>(ui.volume_arc, true);
+#endif
   lv_obj_add_event_cb(ui.volume_arc, [](lv_event_t *e) {
     MediaControlModalUi &ui = media_control_modal_ui();
     if (!ui.active || ui.updating_volume) return;
@@ -3515,7 +3593,11 @@ inline void media_control_create_volume_tab_content(MediaControlCtx *ctx) {
     lv_obj_t *arc = static_cast<lv_obj_t *>(lv_event_get_target(e));
     if (ui.volume_pct_lbl) {
       char value[8];
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+      snprintf(value, sizeof(value), "%d%%", media_control_clamp_volume(ui.active, lv_slider_get_value(arc)));
+#else
       snprintf(value, sizeof(value), "%d", media_control_clamp_volume(ui.active, lv_arc_get_value(arc)));
+#endif
       lv_label_set_display_text(ui.volume_pct_lbl, value);
     }
   }, LV_EVENT_VALUE_CHANGED, nullptr);
@@ -3523,7 +3605,11 @@ inline void media_control_create_volume_tab_content(MediaControlCtx *ctx) {
     MediaControlModalUi &ui = media_control_modal_ui();
     MediaControlCtx *ctx = ui.active;
     if (!ctx || !ctx->dragging_volume) return;
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+    const int target = lv_slider_get_value(ui.volume_arc);
+#else
     const int target = lv_arc_get_value(ui.volume_arc);
+#endif
     const bool allowed = media_control_action_allowed(ctx);
     if (ui.active != ctx) return;
     const bool commit = allowed && ctx->dragging_volume &&
@@ -3586,6 +3672,27 @@ inline void media_control_create_volume_tab_content(MediaControlCtx *ctx) {
       media_control_apply_volume_percent(ui.active, pct + espcontrol::media::volume_increment);
     }, LV_EVENT_CLICKED, nullptr);
   }
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  ui.mute_btn = control_modal_create_round_button(
+    ui.content_box, 48, find_icon("Speaker Off"), ctx->icon_font,
+    theme_display_color(current_theme().border), theme_display_color(current_theme().surface_primary), ctx->width_compensation_percent);
+  if (ui.mute_btn) {
+    lv_obj_add_event_cb(ui.mute_btn, [](lv_event_t *) {
+      auto *ctx = media_control_modal_ui().active;
+      if (!ctx || !media_control_action_allowed(ctx) || !ctx->available ||
+          !ctx->volume_known || media_control_group_size(ctx) > 1 ||
+          ctx->volume_control_mode != espcontrol::media::VolumeControlMode::ABSOLUTE) return;
+      if (ctx->current_pct > 0) {
+        ctx->mute_restore_pct = ctx->current_pct;
+        media_control_apply_volume_percent(ctx, 0);
+      } else if (ctx->mute_restore_pct > 0) {
+        const int restore = ctx->mute_restore_pct;
+        ctx->mute_restore_pct = 0;
+        media_control_apply_volume_percent(ctx, restore);
+      }
+    }, LV_EVENT_CLICKED, nullptr);
+  }
+#endif
   media_control_refresh_volume_controls(ctx);
 }
 
@@ -4498,6 +4605,12 @@ inline void media_control_create_power_tab_content(MediaControlCtx *ctx) {
 
 inline void media_control_clear_tab_content() {
   MediaControlModalUi &ui = media_control_modal_ui();
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  if (ui.album_timer) lv_timer_del(ui.album_timer);
+  ui.album_timer = nullptr;
+  ui.album_surface = nullptr;
+  ui.mute_btn = nullptr;
+#endif
 #if defined(ESPCONTROL_LOW_HEAP_MEDIA_CONTROL) && LV_USE_SNAPSHOT
   if (ui.speaker_render_timer) {
     lv_timer_delete(ui.speaker_render_timer);
@@ -4560,6 +4673,10 @@ inline void media_control_ensure_tab_content(MediaControlCtx *ctx) {
   if (ui.tab == MediaControlTab::CONTROLS) {
     ui.controls_box = ui.content_box;
     media_control_create_controls_tab_content(ctx);
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+    ui.volume_box = ui.content_box;
+    media_control_create_volume_tab_content(ctx);
+#endif
   }
   else if (ui.tab == MediaControlTab::PROGRESS) {
     ui.progress_box = ui.content_box;
@@ -4660,6 +4777,75 @@ inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlT
     lv_obj_set_size(ui.content_box, content_w, content_h);
     lv_obj_align(ui.content_box, LV_ALIGN_TOP_MID, 0, content_top);
   }
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+  if (ui.tab == MediaControlTab::CONTROLS) {
+    // Separate metadata/transport and volume zones; keep existing callbacks.
+    // Reserve only the back-button strip at left; use the full panel height.
+    content_w = layout.panel_w - 48;
+    content_h = layout.panel_h - 12;
+    lv_obj_set_size(ui.content_box, content_w, content_h);
+    lv_obj_align(ui.content_box, LV_ALIGN_TOP_LEFT, 42, 6);
+    const int album_side = std::min(108, static_cast<int>(content_h) - 4);
+    const int left = album_side + 16;
+    const int right = content_w - 172;
+    const int middle = right - left - 12;
+    const int bottom = content_h - 50;
+    auto place = [](lv_obj_t *obj, int x, int y, int w, int h) {
+      if (!obj) return;
+      lv_obj_set_size(obj, w, h);
+      lv_obj_align(obj, LV_ALIGN_TOP_LEFT, x, y);
+    };
+    place(ui.album_surface, 4, (content_h - album_side) / 2, album_side, album_side);
+    media_control_ensure_display_text_cache(ctx);
+    if (ui.title_lbl) {
+      lv_label_set_display_text(ui.title_lbl, ui.display_title.c_str());
+      lv_label_set_long_mode(ui.title_lbl, LV_LABEL_LONG_DOT);
+      place(ui.title_lbl, left, 5, middle, 30);
+    }
+    if (ui.artist_lbl) {
+      lv_label_set_display_text(ui.artist_lbl, ui.display_artist.c_str());
+      lv_label_set_long_mode(ui.artist_lbl, LV_LABEL_LONG_DOT);
+      if (ctx->label_font) lv_obj_set_style_text_font(ui.artist_lbl, ctx->label_font, LV_PART_MAIN);
+      place(ui.artist_lbl, left, 36, middle, 26);
+    }
+    lv_obj_t *transport[] = {ui.previous_btn, ui.play_btn, ui.next_btn};
+    int count = 0;
+    for (auto *btn : transport) if (btn) ++count;
+    int x = left + (middle - (count * 56 - 8)) / 2;
+    for (auto *btn : transport) {
+      if (!btn) continue;
+      place(btn, x, bottom, 48, 48);
+      lv_obj_set_style_radius(btn, 24, LV_PART_MAIN);
+      if (auto *label = lv_obj_get_child(btn, 0)) {
+        lv_obj_set_style_transform_zoom(label, 200, LV_PART_MAIN);
+        light_control_center_icon_label(label);
+      }
+      x += 56;
+    }
+    place(ui.volume_arc, right + 12, 35, 148, 24);
+    if (ui.volume_pct_lbl) {
+      if (ctx->title_font) lv_obj_set_style_text_font(ui.volume_pct_lbl, ctx->title_font, LV_PART_MAIN);
+      place(ui.volume_pct_lbl, right, 2, 172, 30);
+    }
+    place(ui.volume_group_lbl, right, 61, 172, 20);
+    place(ui.volume_minus_btn, right + 6, bottom, 48, 48);
+    place(ui.volume_plus_btn, right + 118, bottom, 48, 48);
+    place(ui.mute_btn, right + 62, bottom, 48, 48);
+    for (auto *btn : {ui.volume_minus_btn, ui.mute_btn, ui.volume_plus_btn}) {
+      if (!btn) continue;
+      lv_obj_set_style_radius(btn, 24, LV_PART_MAIN);
+      if (auto *label = lv_obj_get_child(btn, 0)) {
+        lv_obj_set_style_transform_zoom(label, 220, LV_PART_MAIN);
+        light_control_center_icon_label(label);
+      }
+    }
+    if (!switching) media_control_apply_tab_visibility();
+    media_control_refresh_modal(ctx);
+    if (ui.tab_row) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.tab_row, true);
+    if (ui.back_btn) lv_obj_move_foreground(ui.back_btn);
+    return;
+  }
+#endif
   if (ui.speaker_list) {
     lv_coord_t row_gap = control_modal_scaled_px(layout.short_side < 520 ? 10 : 12,
       layout.short_side);
@@ -4840,7 +5026,12 @@ inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlT
     volume_layout.controls_center_y = volume_layout.arc_size / 2 -
       volume_layout.btn_size / 2 - volume_layout.inset +
       control_modal_controls_down_px(volume_layout) + volume_down;
+#ifdef ESPCONTROL_UI_PROFILE_LILYGO_T_DISPLAY_S3_LONG
+    lv_obj_set_size(ui.volume_arc, content_w - 48, 24);
+    lv_obj_align(ui.volume_arc, LV_ALIGN_CENTER, 0, 0);
+#else
     control_modal_apply_arc_layout(ui.volume_arc, volume_layout, ctx->width_compensation_percent);
+#endif
     ControlModalLayout volume_buttons_layout = media_volume_step_button_layout(volume_layout);
     volume_buttons_layout.btn_size = volume_buttons_layout.btn_size * 7 / 8;
     if (volume_buttons_layout.btn_size < control_modal_scaled_px(54, layout.short_side)) {

@@ -15,13 +15,13 @@ substitutions:
   screen_width: "640"
   screen_height: "180"
   content_width: "560"
-  setup_icon_font_id: font_icon_main
-  setup_title_font_id: font_text_title
-  setup_body_font_id: font_text_body
-  setup_pad_row: "8"
-  setup_loading_pad_row: "12"
+  setup_icon_font_id: font_icon_setup
+  setup_title_font_id: font_media_control_title
+  setup_body_font_id: font_text_small
+  setup_pad_row: "3"
+  setup_loading_pad_row: "4"
   setup_action_button_width: "160"
-  setup_action_button_height: "40"
+  setup_action_button_height: "34"
   setup_action_button_radius: "10"
   icon_font: font_icon_main
   subpage_chevron_font: font_icon_status
@@ -32,7 +32,7 @@ substitutions:
   padding: 10px
   radius: 8px
   main_page_card_gap: "8"
-  main_page_pad_top: "22"
+  main_page_pad_top: "30"
   main_page_compact_pad_top: "3"
   clock_bar_item_gap: "50"
   clock_bar_visual_gap: "6"
